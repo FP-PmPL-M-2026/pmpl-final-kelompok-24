@@ -22,6 +22,6 @@ Dengan aplikasi ini, harapan nya mahasiswa lebih fokus menentukan target dan men
 | Day | Step | Output | Status |
 |---|---|---|---|
 | 1-2 | Membuat plan, requirements, use case | `01_PLAN.md`, `02_REQUIREMENTS.md`, `03_USE_CASE.md` | ✅ |
-| 3 | Membuat design & flow | `04_DESIGN.md` | ⌛ |
+| 3 | Membuat system design | `04_DESIGN.md` | ⌛ |
 | 4-9 | Membuat code dan unit test | `src/`, `tests/` | |
 | 10-11 | Testing, deployment, slide | `05_TESTING.md`, `Slide.ppt`, `README.md` | |

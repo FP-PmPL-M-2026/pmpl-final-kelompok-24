@@ -4,7 +4,7 @@
 
 Aplikasi harus bisa menyimpan data dan tracking courses, grades, dan target user, menampilkan list yang terdata saat ini, progress, serta estimasi kemungkinan target nya tercapai.
 
-# Functional Requirements
+## Functional Requirements
 
 | No | Requirement | Status |
 |---|---|---|
@@ -15,25 +15,27 @@ Aplikasi harus bisa menyimpan data dan tracking courses, grades, dan target user
 | FR-05 | User dapat menghapus mata kuliah beserta seluruh komponen dan skornya. | |
 | FR-06 | User dapat menambah komponen penilaian mata kuliah: nama, bobot (persen), dan jumlah item-nya. | |
 | FR-07 | Total porsi komponen suatu mata kuliah harus 100% (tidak boleh tidak seimbang). | |
-| FR-08 | User bisa mencatat skor untuk item komponen tertentu beserta judulnya. | |
-| FR-09 | Skor dapat ditandai sebagai perkiraan. | |
-| FR-10 | Pencatatan skor pada komponen yang slot itemnya penuh ditolak. | |
-| FR-11 | User dapat mengubah atau menghapus skor tercatat berdasarkan ID, atau melihat daftarnya. | |
-| FR-12 | Nama komponen skor tidak bisa satu sama lain dalam course yang sama (no duplicate) | |
-| FR-13 | `progress [CODE]` menampilkan poin terkumpul, bobot tersisa, rata-rata yang dibutuhkan, dan perkiraan peluang sampai target. | |
-| FR-14 | Jika poin yang terkumpul sudah tercapai/melampaui target (rata-rata sisa penilaian ≤ 0), target -> "safe". | |
-| FR-15 | Jika rata-rata sisa penilaian > 100 (nilai maks tiap penilaian 100, target menjadi mustahil dicapai walau seluruh sisa penilaian nya sempurna), target -> "impossible". | |
-| FR-16 | Mata kuliah tanpa skor → "not enough data". | |
-| FR-17 | `export FILE [--course CODE] [--scores]` mengekspor courses (dan score) ke file CSV. | |
-| FR-18 | `import FILE` mengimpor data courses (dan score) ke db. | |
-| FR-19 | Impor mencetak ringkasan. | |
-| FR-20 | Menjalankan app tanpa argumen menampilkan help. | |
-| FR-21 | Setiap perintah dapat diakses melalui --help dengan contoh usage. | |
-| FR-22 | Setelah `courses add` membuat mata kuliah, app menawarkan langsung mengisi komponen penilaian. | |
-| FR-23 | Komponen dapat ditandai berbasis presensi (kind = attendance). | |
-| FR-24 | `attend CODE HARI [--absent]` menandai satu pertemuan hadir/absen. | |
+| FR-08 | User dapat mengubah bobot, jumlah item, atau kind satu komponen tanpa mengulang setup. | |
+| FR-09 | User bisa mencatat skor untuk item komponen tertentu beserta judulnya. | |
+| FR-10 | Skor dapat ditandai sebagai perkiraan. | |
+| FR-11 | Pencatatan skor pada komponen yang slot itemnya penuh ditolak. | |
+| FR-12 | User dapat mengubah atau menghapus skor tercatat berdasarkan ID, atau melihat daftarnya. | |
+| FR-13 | Nama komponen skor tidak bisa satu sama lain dalam course yang sama (no duplicate) | |
+| FR-14 | `progress [CODE]` menampilkan poin terkumpul, bobot tersisa, rata-rata yang dibutuhkan, dan perkiraan peluang sampai target. | |
+| FR-15 | Jika poin yang terkumpul sudah tercapai/melampaui target (rata-rata sisa penilaian ≤ 0), target -> "safe". | |
+| FR-16 | Jika rata-rata sisa penilaian > 100 (nilai maks tiap penilaian 100, target menjadi mustahil dicapai walau seluruh sisa penilaian nya sempurna), target -> "impossible". | |
+| FR-17 | Mata kuliah tanpa skor → "not enough data". | |
+| FR-18 | `export FILE [--course CODE] [--scores]` mengekspor courses (dan score) ke file CSV. | |
+| FR-19 | `import FILE` mengimpor data courses (dan score) ke db. | |
+| FR-20 | Impor mencetak ringkasan. | |
+| FR-21 | Menjalankan app tanpa argumen menampilkan help. | |
+| FR-22 | Setiap perintah dapat diakses melalui --help dengan contoh usage. | |
+| FR-23 | Setelah `courses add` membuat mata kuliah, app menawarkan langsung mengisi komponen penilaian. | |
+| FR-24 | Komponen dapat ditandai berbasis presensi (kind = attendance). | |
+| FR-25 | `attend CODE WEEK [--absent]` menandai satu pertemuan hadir/absen. | |
+| FR-26 | Aplikasi otomatis membuat file database beserta schema-nya saat pertama kali dijalankan, tanpa setup manual. | |
 
-# Non-Functional Requirements
+## Non-Functional Requirements
 
 | No | Requirement | Status |
 |---|---|---|
