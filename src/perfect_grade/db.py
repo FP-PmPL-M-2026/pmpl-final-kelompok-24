@@ -56,3 +56,17 @@ def connect(path: str | None = None) -> sqlite3.Connection:
             "Silahkan coba lagi."
         )
 
+def check_course(conn, code: str) -> bool:
+    cursor = conn.execute("SELECT 1 FROM courses WHERE code = ?", (code,))
+    return cursor.fetchone() is not None
+
+def add_course(conn, code: str, name: str, target: int) -> dict:
+    try:
+        conn.execute(
+            "INSERT INTO courses (code, name, target) VALUES (?, ?, ?)",
+            (code.strip(), name.strip(), target),
+        )
+        conn.commit()
+    except sqlite3.IntegrityError:
+        raise AppError(f"Course ini sudah terdaftar. Gunakan kode lain atau [cyan]courses update {code}[/cyan] jika ingin mengupdate data course ini.")
+    return {"code": code, "name": name, "target": target}
