@@ -6,13 +6,13 @@ Untuk stack, disini kami memakai **Python** untuk mempermudah saat development p
 
 ```mermaid
 flowchart TB
-    user(["User"]) --> main["main.py<br/>Main logic, input, output"]
+    user(["User"]) --> main["app.py<br/>Main logic, input, output"]
     main --> db["db.py<br/>Operasi CRUD ke DB"] & calc["calc.py<br/>Seluruh fungsi kalkulasi"] & utils["utils.py<br/>Additional untuk CSV"]
     db --> store[("grades.db")]
 ```
 
 **Penjelasan:**
-1. `main.py` -> Entrypoint utama yang mengatur logic utama, input (command dan arg), dan output ke cli
+1. `app.py` -> Entrypoint utama yang mengatur logic utama, input (command dan arg), dan output ke cli
 2. `db.py` -> Berisi helper fungsi untuk CRUD ke database.
 3. `calc.py` -> Berisi helper fungsi untuk kalkulasi.
 4. `utils.py` -> Utility untuk impor/ekspor CSV.
@@ -34,7 +34,7 @@ erDiagram
         INTEGER id PK "autoincrement"
         TEXT course_code FK "ON DELETE CASCADE"
         TEXT name "ex: Tugas, Kuis, ETS, EAS"
-        REAL weight "Persentase penilaian, total course = 100"
+        INTEGER weight "Persentase penilaian, total course = 100"
         INTEGER count "Jumlah item / pertemuan"
         TEXT kind "Tipe: score / attendance"
     }
@@ -66,7 +66,7 @@ Berisi bagian-bagian penilaian dari course (Tugas, Kuis, ETS, EAS, Presensi...).
 | id | INTEGER | **PK** AUTOINCREMENT | |
 | course_code | TEXT | FK → courses.code, **ON DELETE CASCADE** | |
 | name | TEXT | NOT NULL | Nama komponen, ex: `Tugas` |
-| weight | REAL | NOT NULL, > 0 | Bobot dalam persen |
+| weight | INTEGER | NOT NULL, > 0 | Bobot dalam persen (bilangan bulat) |
 | count | INTEGER | NOT NULL, > 0 | Jumlah perkiraan banyak tugas / pertemuan (khusus attendance) |
 | kind | TEXT | NOT NULL, DEFAULT 'score' | `score` = item penilaian biasa, `attendance` = pertemuan hadir/absen |
 | | | UNIQUE(course_code, name) | Rule agar tidak ada nama komponen yang duplikat per course |
@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS components (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     course_code TEXT NOT NULL REFERENCES courses(code) ON DELETE CASCADE,
     name        TEXT NOT NULL,
-    weight      REAL NOT NULL,
+    weight      INTEGER NOT NULL,
     count       INTEGER NOT NULL,
     kind        TEXT NOT NULL DEFAULT 'score',
     UNIQUE (course_code, name)
