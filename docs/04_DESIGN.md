@@ -7,7 +7,7 @@ Untuk stack, disini kami memakai **Python** untuk mempermudah saat development p
 ```mermaid
 flowchart TB
     user(["User"]) --> main["app.py<br/>Main logic, input, output"]
-    main --> db["db.py<br/>Operasi CRUD ke DB"] & calc["calc.py<br/>Seluruh fungsi kalkulasi"] & utils["utils.py<br/>Additional untuk CSV"]
+    main --> db["db.py<br/>Operasi CRUD ke DB"] & calc["calc.py<br/>Seluruh fungsi kalkulasi"] & utils["utils.py<br/>Additional untuk CSV"] & cli["cli.py<br/>Additional untuk cli styling"]
     db --> store[("grades.db")]
 ```
 
@@ -16,7 +16,8 @@ flowchart TB
 2. `db.py` -> Berisi helper fungsi untuk CRUD ke database.
 3. `calc.py` -> Berisi helper fungsi untuk kalkulasi.
 4. `utils.py` -> Utility untuk impor/ekspor CSV.
-5. `grades.db` -> Database yang menyimpan data course, komponen, dan nilai.
+5. `cli.py` -> Util tambahan khusus untuk cli styling.
+6. `grades.db` -> Database yang menyimpan data course, komponen, dan nilai.
 
 ## 2. Data Design (ERD)
 
