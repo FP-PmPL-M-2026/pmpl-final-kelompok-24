@@ -8,11 +8,11 @@ Aplikasi harus bisa menyimpan data dan tracking courses, grades, dan target user
 
 | No | Requirement | Status |
 |---|---|---|
-| FR-01 | User bisa menambahkan mata kuliah dengan kode yang unik, nama, dan target nilai 0–100. | |
-| FR-02 | Jika `courses add` dijalankan tanpa opsi, app harus menanyakan setiap nilai satu per satu. (interaktif) | |
-| FR-03 | User bisa melihat daftar semua mata kuliah beserta target dan ringkasan komponennya. | |
-| FR-04 | User dapat mengubah nama dan/atau target mata kuliah. | |
-| FR-05 | User dapat menghapus mata kuliah beserta seluruh komponen dan skornya. | |
+| FR-01 | User bisa menambahkan mata kuliah dengan kode yang unik, nama, dan target nilai 0–100. | ✅ |
+| FR-02 | Jika `courses add` dijalankan tanpa opsi, app harus menanyakan setiap nilai satu per satu. (interaktif) | ✅ |
+| FR-03 | User bisa melihat daftar semua mata kuliah beserta target dan ringkasan komponennya. | ⌛ |
+| FR-04 | User dapat mengubah nama dan/atau target mata kuliah. | ✅ |
+| FR-05 | User dapat menghapus mata kuliah beserta seluruh komponen dan skornya. | ✅ |
 | FR-06 | User dapat menambah komponen penilaian mata kuliah: nama, bobot (persen), dan jumlah item-nya. | |
 | FR-07 | Total porsi komponen suatu mata kuliah harus 100% (tidak boleh tidak seimbang). | |
 | FR-08 | User dapat mengubah bobot, jumlah item, atau kind satu komponen tanpa mengulang setup. | |

@@ -1,7 +1,7 @@
 import sqlite3
 from pathlib import Path
 
-from .utils import AppError
+from .utils import AppError, CourseModel
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS courses (
@@ -56,17 +56,52 @@ def connect(path: str | None = None) -> sqlite3.Connection:
             "Silahkan coba lagi."
         )
 
-def check_course(conn, code: str) -> bool:
-    cursor = conn.execute("SELECT 1 FROM courses WHERE code = ?", (code,))
-    return cursor.fetchone() is not None
 
-def add_course(conn, code: str, name: str, target: int) -> dict:
+
+def get_course(conn, code: str) -> CourseModel | None:
+    cursor = conn.execute("SELECT code, name, target FROM courses WHERE code = ?", (code,))
+    row = cursor.fetchone()
+    return CourseModel(**dict(row)) if row else None
+
+def add_course(conn, code: str, name: str, target: int) -> CourseModel:
+    code = code.strip()
+    name = name.strip()
     try:
         conn.execute(
             "INSERT INTO courses (code, name, target) VALUES (?, ?, ?)",
-            (code.strip(), name.strip(), target),
+            (code, name, target),
         )
         conn.commit()
     except sqlite3.IntegrityError:
         raise AppError(f"Course ini sudah terdaftar. Gunakan kode lain atau [cyan]courses update {code}[/cyan] jika ingin mengupdate data course ini.")
-    return {"code": code, "name": name, "target": target}
+    return CourseModel(code=code, name=name, target=target)
+
+def list_courses(conn) -> list[CourseModel]:
+    cursor = conn.execute("SELECT code, name, target FROM courses ORDER BY code")
+    return [CourseModel(**dict(row)) for row in cursor.fetchall()]
+
+def update_course(conn, code: str, name: str | None = None, target: int | None = None) -> CourseModel:
+    course = get_course(conn, code)
+    if course is None:
+        raise AppError(
+            f"Course [cyan]{code}[/cyan] belum terdaftar. "
+            "Gunakan [cyan]courses add[/cyan] untuk menambahkannya."
+        )
+    if name is not None:
+        name = name.strip()
+        if not name:
+            raise AppError("Nama course tidak boleh kosong.")
+        conn.execute("UPDATE courses SET name = ? WHERE code = ?", (name, code))
+    if target is not None:
+        conn.execute("UPDATE courses SET target = ? WHERE code = ?", (target, code))
+    conn.commit()
+    return CourseModel(
+        code=code,
+        name=name if name is not None else course.name,
+        target=target if target is not None else course.target,
+    )
+
+def remove_course(conn, code: str) -> bool:
+    cursor = conn.execute("DELETE FROM courses WHERE code = ?", (code,))
+    conn.commit()
+    return cursor.rowcount > 0
