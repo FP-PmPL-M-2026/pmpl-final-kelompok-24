@@ -2,9 +2,7 @@
 
 Data fake digenerate ke db TERPISAH di Temp, lalu diuji lewat --db:
   1. courses list              (CLI)
-  2. komponen 2 course         (db level get_components x 2 course;
-                                belum ada command list komponen -> swap ke CLI
-                                begitu command-nya ada)
+  2. components list CODE      (CLI, x 2 course)
 
 Generator: per batch 10 course, masing-masing 50% chance memakai komponen
 set A (Tugas 10, Quiz 20, ETS 30, Final 40) atau set B (Presensi 5
@@ -18,8 +16,6 @@ import sys
 import time
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
-
-from perfect_grade import db
 
 from components.fr._harness import session
 
@@ -108,6 +104,7 @@ def test_nfr01_courses_list_under_1s():
 def test_nfr01_two_course_components_under_1s():
     t0 = time.perf_counter()
     for code in _codes[:2]:
-        db.get_components(conn, code)
+        r = run("components", "list", code)
+        assert r.exit_code == 0, (r.output, r.exception)
     dt = time.perf_counter() - t0
-    assert dt < LIMIT_SECONDS, f"komponen 2 course: {dt * 1000:.0f} ms >= {int(LIMIT_SECONDS * 1000)} ms"
+    assert dt < LIMIT_SECONDS, f"components list 2 course: {dt * 1000:.0f} ms >= {int(LIMIT_SECONDS * 1000)} ms"

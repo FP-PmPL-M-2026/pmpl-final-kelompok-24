@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from perfect_grade import db
 
 from components.fr._harness import (
-    expect_app_error, expect_error, expect_ok,
-    patch_collector, session, stub_confirm,
+    expect_app_error, expect_error, expect_ok, expect_usage_error,
+    patch_collector, session, stub_confirm, stub_text,
 )
 
 run, conn = session("fr_components")
@@ -59,7 +59,7 @@ def test_fr06_count_must_be_positive_integer():
 def test_fr06_setup_replaces_existing_components():
     new_specs = [{"name": "Tugas", "weight": 100, "count": 2, "kind": "score"}]
     with patch_collector(new_specs), stub_confirm(True):
-        r = run("courses", "setup", "CS101")
+        r = run("components", "setup", "CS101")
     expect_ok(r, "Saved 1 components for CS101 (Computer Science)")
     assert [c.name for c in db.get_components(conn, "CS101")] == ["Tugas"]
 
@@ -79,7 +79,7 @@ def test_fr07_total_must_be_exactly_100():
 
 def test_fr07_setup_rejects_wrong_total_via_cli():
     with patch_collector([{"name": "A", "weight": 99, "count": 1}]), stub_confirm(True):
-        r = run("courses", "setup", "CS101")
+        r = run("components", "setup", "CS101")
     expect_error(r, "harus tepat 100%")
 
 
@@ -157,34 +157,130 @@ def test_fr23_add_then_auto_setup_saves_components():
 
 
 def test_fr08_component_update_with_flags():
-    r = run("courses", "component", "CL101", "Tugas", "--weight", "60", "--count", "3", "--kind", "score")
+    r = run("components", "update", "CL101", "--name", "Tugas", "--weight", "60", "--count", "3", "--kind", "score")
     expect_ok(r, "Updated component")
     c = db.get_single_component(conn, "CL101", "Tugas")
     assert (c.weight, c.count, c.kind) == (60, 3, "score")
 
 
 def test_fr08_component_unbalanced_total_gets_note():
-    r = run("courses", "component", "CL101", "Tugas", "--weight", "90")
+    r = run("components", "update", "CL101", "--name", "Tugas", "--weight", "90")
     expect_ok(r, "bukan 100%")  # 90+60=110 -> note, bukan error (sesuai desain)
-    run("courses", "component", "CL101", "Tugas", "--weight", "100")  # pulihkan
+    run("components", "update", "CL101", "--name", "Tugas", "--weight", "100")  # pulihkan
 
 
 def test_fr08_component_invalid_weight_zero_rejected():
-    expect_error(run("courses", "component", "CL101", "Tugas", "--weight", "0"), "di atas 0")
+    expect_error(run("components", "update", "CL101", "--name", "Tugas", "--weight", "0"), "di atas 0")
 
 
 def test_fr08_component_invalid_kind_rejected():
-    expect_error(run("courses", "component", "CL101", "Tugas", "--kind", "quiz"), "kind harus")
+    expect_error(run("components", "update", "CL101", "--name", "Tugas", "--kind", "quiz"), "kind harus")
 
 
 def test_fr08_component_unknown_rejected():
-    expect_error(run("courses", "component", "CL101", "NOPE", "--weight", "10"), "tidak ada di")
+    expect_error(run("components", "update", "CL101", "--name", "NOPE", "--weight", "10"), "tidak ada di")
 
 
 def test_fr06_setup_cancelled_keeps_existing():
     before = [c.name for c in db.get_components(conn, "CL101")]
     with stub_confirm(False):
-        r = run("courses", "setup", "CL101")
+        r = run("components", "setup", "CL101")
     expect_ok(r, "Dibatalkan")
     after = [c.name for c in db.get_components(conn, "CL101")]
     assert after == before, (before, after)  # tidak berubah apa pun
+
+
+# ---------------------------------------------------------------- components list / add / remove
+
+def test_db_add_component_unknown_course_rejected():
+    expect_app_error(db.add_component, conn, "GONE",
+                     {"name": "X", "weight": 10, "count": 1}, text="belum terdaftar")
+
+
+def test_components_list_shows_components():
+    db.add_course(conn, "CA101", "Algoritma", 85)
+    db.set_components(conn, "CA101", [
+        {"name": "Tugas", "weight": 40, "count": 4},
+        {"name": "Exam", "weight": 60, "count": 1},
+    ])
+    r = run("components", "list", "CA101")
+    expect_ok(r, "Tugas")
+    assert "40%" in r.output and "60%" in r.output, r.output
+
+
+def test_components_list_empty_shows_hint():
+    db.add_course(conn, "CA102", "Jaringan Komputer", 80)
+    expect_ok(run("components", "list", "CA102"), "Belum ada komponen")
+
+
+def test_components_list_unknown_course_rejected():
+    expect_error(run("components", "list", "GONE"), "tidak ditemukan")
+
+
+def test_components_add_with_flags_note_under_100():
+    r = run("components", "add", "CA102", "--name", "Tugas", "--weight", "40", "--count", "4", "--kind", "score")
+    expect_ok(r, "Added component")
+    c = db.get_single_component(conn, "CA102", "Tugas")
+    assert (c.weight, c.count, c.kind) == (40, 4, "score")
+    assert "bukan 100%" in r.output  # total 40 < 100 -> note
+
+
+def test_components_add_reaching_100_no_note():
+    r = run("components", "add", "CA102", "--name", "Exam", "--weight", "60", "--count", "1", "--kind", "score")
+    expect_ok(r, "Added component")
+    assert "bukan 100%" not in r.output  # total pas 100 -> tanpa note
+
+
+def test_components_add_over_100_rejected():
+    expect_error(run("components", "add", "CA102", "--name", "Extra", "--weight", "1",
+                     "--count", "1", "--kind", "score"), "melebihi 100")
+
+
+def test_components_add_duplicate_name_rejected():
+    expect_error(run("components", "add", "CA102", "--name", "Tugas", "--weight", "10",
+                     "--count", "1", "--kind", "score"), "sudah ada")
+
+
+def test_components_add_interactive_full_flow():
+    db.add_course(conn, "CA103", "Sistem Operasi", 90)
+    with stub_text("Praktikum", "30", "2"), stub_confirm(True):
+        r = run("components", "add", "CA103")
+    expect_ok(r, "Added component")
+    c = db.get_single_component(conn, "CA103", "Praktikum")
+    assert (c.weight, c.count, c.kind) == (30, 2, "attendance")
+
+
+def test_components_add_invalid_kind_rejected():
+    expect_error(run("components", "add", "CA103", "--name", "Lab", "--weight", "10",
+                     "--count", "1", "--kind", "quiz"), "kind harus")
+
+
+def test_components_add_unknown_course_rejected():
+    expect_error(run("components", "add", "GONE", "--name", "X", "--weight", "10", "--count", "1"),
+                 "tidak ditemukan")
+
+
+def test_components_remove_with_force():
+    r = run("components", "remove", "CA103", "--name", "Praktikum", "--force")
+    expect_ok(r, "Removed component")
+    assert db.get_single_component(conn, "CA103", "Praktikum") is None
+    assert "bukan 100%" in r.output  # total 0 -> note
+
+
+def test_components_remove_without_force_asks_confirmation():
+    with stub_confirm(False):
+        r = run("components", "remove", "CA102", "--name", "Exam")
+    expect_ok(r, "Dibatalkan")
+    assert db.get_single_component(conn, "CA102", "Exam") is not None  # masih ada
+
+
+def test_components_remove_unknown_rejected():
+    expect_error(run("components", "remove", "CA102", "--name", "NOPE", "--force"), "tidak ada di")
+
+
+def test_components_update_requires_name_option():
+    expect_usage_error(run("components", "update", "CA102", "--weight", "10"))
+
+
+def test_components_remove_requires_name_option():
+    expect_usage_error(run("components", "remove", "CA102", "--force"))

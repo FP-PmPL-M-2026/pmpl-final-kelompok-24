@@ -4,8 +4,8 @@ from typing import Annotated, Optional
 
 from . import db, cli
 from .utils import (
-    console, AppError, 
-    AppContext, get_app_context, 
+    console, AppError,
+    AppContext, get_app_context,
     format_number, components_summary
 )
 
@@ -13,13 +13,15 @@ from .utils import (
 
 app = typer.Typer()
 courses_app = typer.Typer(help="Add, list, update or delete courses.")
+components_app = typer.Typer(help="Setup, list, add, update or delete components of a course.")
 app.add_typer(courses_app, name="courses")
+app.add_typer(components_app, name="components")
 
 @app.callback()
 def root(
     ctx: typer.Context,
     db_path: Annotated[
-        str | None, 
+        str | None,
         typer.Option("--db",
             help="Path ke SQLite database (default: ./grades.db).")
     ] = None
@@ -40,11 +42,11 @@ def _collect_components() -> list[dict]:
             if not name:
                 console.print(f"Total baru [bold red]{total}%[/], harus tepat [cyan]100%[/] dulu.")
                 continue
-            
+
             if any(str(s["name"]).casefold() == name.casefold() for s in specs):
                 console.print(f"Komponen [cyan]{name}[/cyan] sudah ada, pakai nama lain.")
                 continue
-            
+
             weight = int(cli.text(
                 f"Bobot [cyan]{name}[/cyan] dalam persen? (sisa {100 - total})",
                 placeholder="bilangan bulat, ex. 40",
@@ -55,7 +57,7 @@ def _collect_components() -> list[dict]:
                     else True
                 ),
             ))
-            
+
             count = int(cli.text(
                 f"Jumlah item untuk [cyan]{name}[/cyan]?",
                 placeholder="ex. 4 (tugas) atau 16 (pertemuan)",
@@ -73,7 +75,7 @@ def _collect_components() -> list[dict]:
 
             if total == 100:
                 break
-        
+
         console.print("[green]\u25cf[/green] Hasil komponen:")
         for spec in specs:
             kind_text = "([green]attendance[/green])" if spec["kind"] == "attendance" else "(score)"
@@ -112,43 +114,43 @@ def courses_add(
     app_ctx = get_app_context(ctx)
     if not code:
         code = cli.text(
-            "Apa ID/kode course mu?", 
-            placeholder="ex. SE (any short name, selama kode nya unik)", 
+            "Apa ID/kode course mu?",
+            placeholder="ex. SE (any short name, selama kode nya unik)",
             validate=lambda c: len(c) > 0 or "Code is required."
         )
 
     if db.get_single_course(app_ctx.conn, code):
         raise AppError(f"Course ini sudah terdaftar. Gunakan kode lain atau [cyan]courses update {code}[/cyan] jika ingin mengupdate data course ini.")
-    
+
     if not name:
         name = cli.text(
-            "Apa nama course mu?", 
+            "Apa nama course mu?",
             placeholder="ex. Software Engineering",
             validate=lambda n: len(n) > 0 or "Name is required."
         )
     if not target:
         target = int(cli.text(
-            "Berapa target nilai yang kamu incar?", 
-            placeholder="0-100, ex. 85", 
+            "Berapa target nilai yang kamu incar?",
+            placeholder="0-100, ex. 85",
             validate=lambda t: (
                 "Target nya harus angka." if not t.replace(".", "", 1).isdigit()
                 else "Target harus antara 0 dan 100." if not 0 <= int(t) <= 100
                 else True
             )
         ))
-    
+
     with cli.spinner("Menambahkan course") as sp:
         db.add_course(app_ctx.conn, code, name, target)
         sp.succeed(f"Added course [cyan]({code}) {name}[/cyan]")
 
     if not cli.confirm("Lanjut set komponen penilaian?"):
         return
-    courses_setup(ctx, code)
+    components_setup(ctx, code)
 
 @courses_app.command("update")
 def courses_update(
     ctx: typer.Context,
-    code: str = typer.Argument(..., help="Course code. ex: SE"),
+    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
     name: Annotated[str | None, typer.Option("--name", help="Course name baru.")] = None,
     target: Annotated[int | None, typer.Option("--target", help="Grade target baru. (0-100)", min=0, max=100)] = None,
 ) -> None:
@@ -176,7 +178,7 @@ def courses_update(
 @courses_app.command("remove")
 def courses_remove(
     ctx: typer.Context,
-    code: str = typer.Argument(..., help="Course code. ex: SE"),
+    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
     force: Annotated[bool, typer.Option("--force", help="Skip confirmation.")] = False,
 ) -> None:
     app_ctx = get_app_context(ctx)
@@ -185,7 +187,7 @@ def courses_remove(
         raise AppError(f"Course [cyan]{code}[/cyan] tidak ditemukan. Gunakan [cyan]courses list[/cyan] untuk melihat course yang terdaftar.")
 
     if not force:
-        question = f"Hapus course [cyan]({course.code}) {course.name}[/cyan] beserta seluruh komponen dan skor nya?"
+        question = f"Hapus course [cyan]({course.code}) {course.name}[/cyan] beserta seluruh komponen dan nilai nya?"
         if not cli.confirm(question, default=False):
             console.print("Dibatalkan.")
             return
@@ -195,11 +197,91 @@ def courses_remove(
         sp.succeed(f"Removed course [cyan]({course.code}) {course.name}[/cyan]")
 
 
+def _total_note(conn, code: str) -> None:
+    """Note kalau total bobot komponen course tidak 100 (dipakai add/update/remove)."""
+    total = sum(c.weight for c in db.get_components(conn, code))
+    if total != 100:
+        console.print(f"Note: total bobot [cyan]{code}[/cyan] sekarang [bold red]{total}%[/], bukan 100%.")
 
-@courses_app.command("setup")
-def courses_setup(
+
+@components_app.command("list")
+def components_list(
     ctx: typer.Context,
-    code: str = typer.Argument(..., help="Course code. ex: SE"),
+    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
+) -> None:
+    app_ctx = get_app_context(ctx)
+    if db.get_single_course(app_ctx.conn, code) is None:
+        raise AppError(f"Course [cyan]{code}[/cyan] tidak ditemukan. Gunakan [cyan]courses list[/cyan] untuk melihat course yang terdaftar.")
+
+    comps = db.get_components(app_ctx.conn, code)
+    if not comps:
+        console.print(f"Belum ada komponen di [cyan]{code}[/cyan]. Atur pakai [cyan]components setup {code}[/cyan].")
+        return
+    values = [[c.name, f"{c.weight}%", str(c.count), c.kind] for c in comps]
+    cli.render_list(["Nama", "Bobot", "Item", "Tipe"], values)
+
+
+@components_app.command("add")
+def components_add(
+    ctx: typer.Context,
+    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
+    name: Annotated[str | None, typer.Option("--name", help="Component name. ex: Tugas")] = None,
+    weight: Annotated[int | None, typer.Option("--weight", help="Bobot dalam persen (bilangan bulat).")] = None,
+    count: Annotated[int | None, typer.Option("--count", help="Jumlah item.")] = None,
+    kind: Annotated[str | None, typer.Option("--kind", help="score / attendance.")] = None,
+) -> None:
+    app_ctx = get_app_context(ctx)
+    if db.get_single_course(app_ctx.conn, code) is None:
+        raise AppError(f"Course [cyan]{code}[/cyan] tidak ditemukan. Gunakan [cyan]courses list[/cyan] untuk melihat course yang terdaftar.")
+
+    remaining = 100 - sum(c.weight for c in db.get_components(app_ctx.conn, code))
+    if not name:
+        name = cli.text(
+            "Apa nama komponen barunya?",
+            placeholder="ex. Tugas, Kuis, ETS, EAS, Presensi",
+            validate=lambda n: len(n) > 0 or "Name is required."
+        )
+    if db.get_single_component(app_ctx.conn, code, name) is not None:
+        raise AppError(
+            f"Komponen [cyan]{name}[/cyan] sudah ada di [cyan]{code}[/cyan]. "
+            f"Gunakan [cyan]components update {code} --name {name}[/cyan] untuk mengubahnya."
+        )
+
+    if weight is None:
+        weight = int(cli.text(
+            f"Bobot [cyan]{name}[/cyan] dalam persen? (sisa {remaining})",
+            placeholder="bilangan bulat, ex. 40",
+            validate=lambda w: (
+                "Bobot harus bilangan bulat." if not w.isdigit()
+                else "Bobot harus antara 0 dan 100." if not 0 <= int(w) <= 100
+                else f"Bobot melebihi sisa ({remaining}%)." if int(w) > remaining
+                else True
+            ),
+        ))
+    if count is None:
+        count = int(cli.text(
+            f"Jumlah item untuk [cyan]{name}[/cyan]?",
+            placeholder="ex. 4 (tugas) atau 16 (pertemuan)",
+            validate=lambda c: (
+                "Jumlah item harus bilangan bulat minimal 1." if not c.isdigit() or int(c) < 1
+                else True
+            ),
+        ))
+    if kind is None:
+        kind = "attendance" if cli.confirm("Apakah komponen ini untuk hitung presensi (hadir/absen)?", default=False) else "score"
+
+    with cli.spinner("Menambahkan komponen") as sp:
+        added = db.add_component(app_ctx.conn, code, {"name": name, "weight": weight, "count": count, "kind": kind})
+        sp.succeed(f"Added component [cyan]{added.name}[/cyan] di [cyan]{code}[/cyan] - {added.weight}% x{added.count} ({added.kind})")
+
+    _total_note(app_ctx.conn, code)
+
+
+
+@components_app.command("setup")
+def components_setup(
+    ctx: typer.Context,
+    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
 ) -> None:
     app_ctx = get_app_context(ctx)
     course = db.get_single_course(app_ctx.conn, code)
@@ -211,7 +293,7 @@ def courses_setup(
         console.print(f"Komponen [cyan]{code}[/cyan] saat ini:")
         for comp in existing:
             console.print(f"  [cyan]{comp.name}[/cyan] {comp.weight}% x{comp.count} ({comp.kind})")
-        console.print("Setup ulang akan [bold red]mengganti[/] komponen dan [bold red]menghapus[/] seluruh skor tercatat nya.")
+        console.print("Setup ulang akan mengganti komponen dan [bold red]menghapus[/] seluruh data nilai.")
         if not cli.confirm("Lanjutkan?", default=False):
             console.print("Dibatalkan.")
             return
@@ -222,11 +304,11 @@ def courses_setup(
         sp.succeed(f"Saved {len(saved)} components for [cyan]{course.code} ({course.name})[/cyan]")
 
 
-@courses_app.command("component")
-def courses_component(
+@components_app.command("update")
+def components_update(
     ctx: typer.Context,
-    code: str = typer.Argument(..., help="Course code. ex: SE"),
-    name: str = typer.Argument(..., help="Component name. ex: Tugas"),
+    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
+    name: Annotated[str, typer.Option("--name", help="Component name. ex: Tugas")],
     weight: Annotated[int | None, typer.Option("--weight", help="Bobot baru dalam persen (bilangan bulat).")] = None,
     count: Annotated[int | None, typer.Option("--count", help="Jumlah item baru.")] = None,
     kind: Annotated[str | None, typer.Option("--kind", help="score / attendance.")] = None,
@@ -234,11 +316,11 @@ def courses_component(
     app_ctx = get_app_context(ctx)
     current = db.get_single_component(app_ctx.conn, code, name)
     if current is None:
-        raise AppError(f"Komponen [cyan]{name}[/cyan] tidak ada di [cyan]{code}[/cyan]. Gunakan [cyan]courses setup {code}[/cyan] untuk mengaturnya.")
+        raise AppError(f"Komponen [cyan]{name}[/cyan] tidak ada di [cyan]{code}[/cyan]. Gunakan [cyan]components setup {code}[/cyan] untuk mengaturnya.")
 
     if weight is None and count is None and kind is None:
         weight = int(cli.text(
-            f"Bobot baru untuk [cyan]{name}[/cyan] dalam persen?",
+            f"Bobot baru untuk [cyan]{name}[/cyan]? (dalam persen)",
             default=str(current.weight),
             validate=lambda w: (
                 "Bobot harus bilangan bulat 1-100." if not w.isdigit() or not 1 <= int(w) <= 100
@@ -253,15 +335,38 @@ def courses_component(
                 else True
             ),
         ))
-        kind = "attendance" if cli.confirm("Komponen berbasis presensi (hadir/absen)?", default=False) else "score"
+        kind = "attendance" if cli.confirm("Apakah komponen ini untuk hitung presensi (hadir/absen)?", default=False) else "score"
 
     with cli.spinner("Mengupdate komponen") as sp:
         updated = db.update_component(app_ctx.conn, code, name, weight=weight, count=count, kind=kind)
         sp.succeed(f"Updated component [cyan]{updated.name}[/cyan] di [cyan]{code}[/cyan] - {updated.weight}% x{updated.count} ({updated.kind})")
 
-    total = sum(c.weight for c in db.get_components(app_ctx.conn, code))
-    if total != 100:
-        console.print(f"Note: total bobot [cyan]{code}[/cyan] sekarang [bold red]{total}%[/], bukan 100%.")
+    _total_note(app_ctx.conn, code)
+
+
+@components_app.command("remove")
+def components_remove(
+    ctx: typer.Context,
+    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
+    name: Annotated[str, typer.Option("--name", help="Component name. ex: Tugas")],
+    force: Annotated[bool, typer.Option("--force", help="Skip confirmation.")] = False,
+) -> None:
+    app_ctx = get_app_context(ctx)
+    comp = db.get_single_component(app_ctx.conn, code, name)
+    if comp is None:
+        raise AppError(f"Komponen [cyan]{name}[/cyan] tidak ada di [cyan]{code}[/cyan]. Gunakan [cyan]components setup {code}[/cyan] untuk setup.")
+
+    if not force:
+        question = f"Hapus komponen [cyan]({code}) {comp.name}[/cyan] beserta seluruh data nilai?"
+        if not cli.confirm(question, default=False):
+            console.print("Dibatalkan.")
+            return
+
+    with cli.spinner("Menghapus komponen") as sp:
+        db.remove_component(app_ctx.conn, code, comp.name)
+        sp.succeed(f"Removed component [cyan]{comp.name}[/cyan] di [cyan]{code}[/cyan]")
+
+    _total_note(app_ctx.conn, code)
 
 
 def main() -> int:

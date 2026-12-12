@@ -133,11 +133,19 @@ grades                        tanpa argumen -> help (FR-21)
   courses list
   courses update CODE [--name N --target T]
   courses remove CODE [--force]                      tanpa --force: konfirmasi y/N
-  courses setup CODE                                 editor komponen interaktif
-  courses component CODE NAME [--weight W --count N
+  components setup CODE                              editor komponen interaktif; mengganti
+                                                     seluruh komponen (skor lama ikut terhapus)
+  components list CODE                               daftar komponen course
+  components add CODE [--name N --weight W --count C
+                    --kind K]                        tambah satu komponen; nilai yang kurang
+                                                     -> prompt interaktif; total bobot course
+                                                     tidak boleh melebihi 100
+  components update CODE --name N [--weight W --count N
                     --kind K]                        ubah satu komponen, skor tercatat tetap
                                                      aman (count tidak boleh dikecilkan di
                                                      bawah jumlah skor tercatat)
+  components remove CODE --name N [--force]          hapus satu komponen beserta skor nya;
+                                                     tanpa --force: konfirmasi y/N
 
   add CODE COMPONENT TITLE SCORE [--estimate]        nilai yang kurang -> prompt interaktif
   update SCORE_ID [--score X] [--title T] [--estimate 0|1]
@@ -203,7 +211,7 @@ score,IF101,,,"Tugas",,,,HW1,85,0
 |---|---|
 | Course/komponen tidak dikenal pada `add` | error satu baris, exit 1 |
 | Skor duplikat | error menyarankan `update` |
-| Komponen penuh (tercatat == count) | error menjelaskan batas + menyarankan `courses component CODE NAME --count <n>` |
+| Komponen penuh (tercatat == count) | error menjelaskan batas + menyarankan `components update CODE NAME --count <n>` |
 | Mengubah count di bawah skor tercatat | ditolak dengan pesan yang menyebut jumlah yang sudah tercatat |
 | Total bobot ≠ 100 saat setup | tampilkan total saat ini, tawarkan isi ulang atau abort; tidak menyimpan apa pun saat abort |
 | Format angka salah | mode interaktif: tanya ulang; mode flag: error biasa |
