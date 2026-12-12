@@ -39,8 +39,8 @@ Aplikasi harus bisa menyimpan data dan tracking courses, grades, dan target user
 
 | No | Requirement | Status |
 |---|---|---|
-| NFR-01 | Menjalankan perintah apa pun harus kurang dari 1 detik untuk database berisi 1000 entries. (Performance) | |
-| NFR-02 | User baru dapat menyelesaikan setup min 1 mata kuliah serta komponen & targetnya dalam <5 menit. (Usability) | |
-| NFR-03 | Aplikasi dapat meng-handle dan menolak data dan input yang tidak sesuai. (Security) | |
+| NFR-01 | Menjalankan perintah apa pun harus kurang dari 1 detik untuk database berisi 1000 entries. (Performance) | ⌛ |
+| NFR-02 | User baru dapat menyelesaikan setup min 1 mata kuliah serta komponen & targetnya dalam <5 menit. (Usability) | ✅ |
+| NFR-03 | Aplikasi dapat meng-handle dan menolak data dan input yang tidak sesuai. (Security) | ⌛ |
 | NFR-04 | Kegagalan operasi tidak boleh merusak atau menyimpan data user setengah jadi. (Reliability) | |
 | NFR-05 | Aplikasi dapat dijalankan di windows,mac,linux dengan executable atau Python-supported. (Portability) | |
