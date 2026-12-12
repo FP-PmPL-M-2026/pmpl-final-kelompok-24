@@ -2,10 +2,9 @@ from typer import Context as TyperContext
 from sqlite3 import Connection as SQLConnection
 
 from rich.console import Console
-from rich.table import Table
 
 from dataclasses import dataclass
-from typing import Literal, cast
+from typing import cast
 
 console = Console()
 
@@ -32,34 +31,7 @@ def format_number(value) -> str:
 
 
 
-@dataclass
-class CourseModel:
-    code: str
-    name: str
-    target: float
-
-@dataclass
-class ComponentModel:
-    id: int
-    course_code: str
-    name: str
-    weight: int
-    count: int
-    kind: Literal["score", "attendance"] = "score"
-
-@dataclass
-class ScoreModel:
-    id: int
-    component_id: int
-    title: str
-    score: float
-    is_estimate: bool
-
-def render_courses(courses: list[CourseModel]) -> Table:
-    table = Table(show_header=True, header_style="bold")
-    table.add_column("code", style="cyan", no_wrap=True)
-    table.add_column("name")
-    table.add_column("target", justify="right")
-    for course in courses:
-        table.add_row(course.code, course.name, format_number(course.target))
-    return table
+def components_summary(comps, code: str) -> str:
+    """Ringkasan komponen satu course untuk kolom list, ex: Tugas 40% x4."""
+    return ", ".join(f"{c.name} {c.weight}% x{c.count}" for c in comps) \
+        or f"(belum ada data)"

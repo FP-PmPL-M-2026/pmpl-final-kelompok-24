@@ -22,7 +22,7 @@ from rich.text import Text
 
 from .utils import console
 
-__all__ = ["text", "select", "confirm", "combobox", "spinner"]
+__all__ = ["text", "select", "confirm", "combobox", "spinner", "render_list"]
 
 MARK = "◈ "
 PAD = " " * len(MARK)  # everything lines up with the question text
@@ -428,3 +428,28 @@ class spinner:
         else:
             self.fail(escape(str(exc)))
         return False
+
+
+def render_list(columns, values) -> None:
+    """Plain aligned table: setiap kolom selebar cell terpanjang + 2.
+
+        render_list(["ID", "Nama Course"], [["IF", "Information System"]])
+
+    Cell apapun yang str-able. Baris tidak ada spasi di ujung (rstrip);
+    values kosong -> tidak mencetak apa-apa.
+    """
+    if not values:
+        return
+    rows = [[str(cell) for cell in row] for row in values]
+    widths = [max([len(col)] + [len(row[i]) for row in rows]) + 2
+              for i, col in enumerate(columns)]
+    header = " " + "".join(col.ljust(w) for col, w in zip(columns, widths)).rstrip()
+    sep = "\u2014" * (sum(widths) + 1)
+    body = [" " + "".join(cell.ljust(w) for cell, w in zip(row, widths)).rstrip()
+            for row in rows]
+    console.print("")
+    console.print(Text(header, style="dim"))
+    console.print(Text(sep, style="dim"))
+    for line in body:
+        console.print(Text(line))
+    console.print("")

@@ -10,17 +10,17 @@ Aplikasi harus bisa menyimpan data dan tracking courses, grades, dan target user
 |---|---|---|
 | FR-01 | User bisa menambahkan mata kuliah dengan kode yang unik, nama, dan target nilai 0–100. | ✅ |
 | FR-02 | Jika `courses add` dijalankan tanpa opsi, app harus menanyakan setiap nilai satu per satu. (interaktif) | ✅ |
-| FR-03 | User bisa melihat daftar semua mata kuliah beserta target dan ringkasan komponennya. | ⌛ |
+| FR-03 | User bisa melihat daftar semua mata kuliah beserta target dan ringkasan komponennya. | ✅ |
 | FR-04 | User dapat mengubah nama dan/atau target mata kuliah. | ✅ |
 | FR-05 | User dapat menghapus mata kuliah beserta seluruh komponen dan skornya. | ✅ |
-| FR-06 | User dapat menambah komponen penilaian mata kuliah: nama, bobot (persen), dan jumlah item-nya. | |
-| FR-07 | Total porsi komponen suatu mata kuliah harus 100% (tidak boleh tidak seimbang). | |
-| FR-08 | User dapat mengubah bobot, jumlah item, atau kind satu komponen tanpa mengulang setup. | |
+| FR-06 | User dapat menambah komponen penilaian mata kuliah: nama, bobot (persen), dan jumlah item-nya. | ✅ |
+| FR-07 | Total porsi komponen suatu mata kuliah harus 100% (tidak boleh tidak seimbang). | ✅ |
+| FR-08 | User dapat mengubah bobot, jumlah item, atau kind satu komponen tanpa mengulang setup. | ✅ |
 | FR-09 | User bisa mencatat skor untuk item komponen tertentu beserta judulnya. | |
 | FR-10 | Skor dapat ditandai sebagai perkiraan. | |
 | FR-11 | Pencatatan skor pada komponen yang slot itemnya penuh ditolak. | |
 | FR-12 | User dapat mengubah atau menghapus skor tercatat berdasarkan ID, atau melihat daftarnya. | |
-| FR-13 | Nama komponen skor tidak bisa satu sama lain dalam course yang sama (no duplicate) | |
+| FR-13 | Nama komponen skor tidak bisa satu sama lain dalam course yang sama (no duplicate) | ✅ |
 | FR-14 | `progress [CODE]` menampilkan poin terkumpul, bobot tersisa, rata-rata yang dibutuhkan, dan perkiraan peluang sampai target. | |
 | FR-15 | Jika poin yang terkumpul sudah tercapai/melampaui target (rata-rata sisa penilaian ≤ 0), target -> "safe". | |
 | FR-16 | Jika rata-rata sisa penilaian > 100 (nilai maks tiap penilaian 100, target menjadi mustahil dicapai walau seluruh sisa penilaian nya sempurna), target -> "impossible". | |
@@ -30,8 +30,8 @@ Aplikasi harus bisa menyimpan data dan tracking courses, grades, dan target user
 | FR-20 | Impor mencetak ringkasan. | |
 | FR-21 | Menjalankan app tanpa argumen menampilkan help. | |
 | FR-22 | Setiap perintah dapat diakses melalui --help dengan contoh usage. | |
-| FR-23 | Setelah `courses add` membuat mata kuliah, app menawarkan langsung mengisi komponen penilaian. | |
-| FR-24 | Komponen dapat ditandai berbasis presensi (kind = attendance). | |
+| FR-23 | Setelah `courses add` membuat mata kuliah, app menawarkan langsung mengisi komponen penilaian. | ✅ |
+| FR-24 | Komponen dapat ditandai berbasis presensi (kind = attendance). | ✅ |
 | FR-25 | `attend CODE WEEK [--absent]` menandai satu pertemuan hadir/absen. | |
 | FR-26 | Aplikasi otomatis membuat file database beserta schema-nya saat pertama kali dijalankan, tanpa setup manual. | |
 
