@@ -280,7 +280,7 @@ def add_component(conn, course_code: str, spec: dict) -> ComponentModel:
     conn.commit()
     
     added = get_single_component(conn, course_code, name)
-    if added is None:  # additonal check. harus nya mustahil. kalau none, gg sih
+    if added is None:  # additional check. harus nya mustahil. kalau none, gg sih
         raise AppError(f"Komponen [cyan]{name}[/cyan] gagal tersimpan di [cyan]{course_code}[/cyan].")
     
     return added
@@ -343,6 +343,180 @@ def update_component(
     conn.commit()
 
     updated = get_single_component(conn, course_code, name)
-    if updated is None:  # additonal check. harus nya mustahil. kalau none, gg sih
+    if updated is None:  # additional check. harus nya mustahil. kalau none, gg sih
         raise AppError(f"Komponen [cyan]{name}[/cyan] tidak ada di [cyan]{course_code}[/cyan].")
     return updated
+
+
+
+
+def _score_model(row) -> ScoreModel:
+    data = dict(row)
+    data["is_estimate"] = bool(data["is_estimate"])
+    return ScoreModel(**data)
+
+def _clean_score_value(value, label: str = "Nilai") -> float:
+    """Validasi satu nilai: angka 0-100, balik sebagai float."""
+    try:
+        score = float(value)
+    except (TypeError, ValueError):
+        raise AppError(f"{label}: nilai harus angka.")
+    
+    if not 0 <= score <= 100:
+        raise AppError(f"{label}: nilai harus antara 0 dan 100.")
+    
+    return score
+
+
+def get_scores(conn, component_id: int) -> list[ScoreModel]:
+    cursor = conn.execute(
+        "SELECT id, component_id, title, score, is_estimate FROM scores "
+        "WHERE component_id = ? ORDER BY id",
+        (component_id,),
+    )
+    return [_score_model(row) for row in cursor.fetchall()]
+
+def get_single_score(conn, score_id: int) -> ScoreModel | None:
+    cursor = conn.execute(
+        "SELECT id, component_id, title, score, is_estimate FROM scores WHERE id = ?",
+        (score_id,),
+    )
+    row = cursor.fetchone()
+    return _score_model(row) if row else None
+
+def list_scores(conn, course_code: str | None = None) -> list[dict]:
+    """Daftar nilai tercatat (join course + komponen) untuk `scores [CODE]`."""
+    query = (
+        "SELECT s.id, c.code AS course_code, comp.name AS component, "
+        "s.title, s.score, s.is_estimate "
+        "FROM scores s "
+        "JOIN components comp ON comp.id = s.component_id "
+        "JOIN courses c ON c.code = comp.course_code"
+    )
+    params: tuple = ()
+    if course_code is not None:
+        query += " WHERE c.code = ?"
+        params = (course_code,)
+    
+    query += " ORDER BY c.code, comp.id, s.id"
+    return [dict(row) for row in conn.execute(query, params).fetchall()]
+
+
+def add_score(conn, course_code: str, component_name: str, spec: dict) -> ScoreModel:
+    """Catat satu nilai pada komponen course (FR-09 / FR-10).
+
+    spec: {"title", "score", "is_estimate"?}. Judul tidak boleh duplikat
+    dalam satu komponen, slot komponen tidak boleh penuh (FR-11), dan
+    komponen presensi hanya menerima 100 (hadir) atau 0 (absen).
+    """
+    if get_single_course(conn, course_code) is None:
+        raise AppError(
+            f"Course [cyan]{course_code}[/cyan] belum terdaftar. "
+            "Gunakan [cyan]courses add[/cyan] untuk menambahkannya."
+        )
+    
+    comp = get_single_component(conn, course_code, component_name)
+    if comp is None:
+        raise AppError(
+            f"Komponen [cyan]{component_name}[/cyan] tidak ada di [cyan]{course_code}[/cyan]. "
+            f"Gunakan [cyan]components list {course_code}[/cyan] untuk melihat daftarnya."
+        )
+    
+    title = (spec.get("title") or "").strip()
+    if not title:
+        raise AppError("Judul nilai tidak boleh kosong.")
+    
+    score = _clean_score_value(spec.get("score"), f"Nilai {title}")
+    
+    recorded = get_scores(conn, comp.id)
+    clash = next((s for s in recorded if s.title == title), None)
+    if clash is not None:
+        raise AppError(
+            f"Nilai [cyan]{title}[/cyan] sudah tercatat di [cyan]{comp.name}[/cyan]. "
+            f"Gunakan [cyan]update {clash.id}[/cyan] untuk mengubahnya."
+        )
+    
+    if len(recorded) >= comp.count:
+        raise AppError(
+            f"Komponen [cyan]{comp.name}[/cyan] penuh ({len(recorded)}/{comp.count} nilai). "
+            f"Gunakan [cyan]components update {course_code} --name {comp.name} --count <n>[/cyan] "
+            "untuk menambah slot item nya."
+        )
+    
+    if comp.kind == "attendance" and score not in (0, 100):
+        raise AppError(f"Komponen presensi [cyan]{comp.name}[/cyan]: nilai harus 100 (hadir) atau 0 (absen).")
+    
+    cursor = conn.execute(
+        "INSERT INTO scores (component_id, title, score, is_estimate) VALUES (?, ?, ?, ?)",
+        (comp.id, title, score, int(bool(spec.get("is_estimate") or False))),
+    )
+    conn.commit()
+    
+    added = get_single_score(conn, cursor.lastrowid)
+    if added is None:  # additional check. harus nya mustahil. kalau none, gg sih
+        raise AppError(f"Nilai [cyan]{title}[/cyan] gagal tersimpan di [cyan]{comp.name}[/cyan].")
+    
+    return added
+
+
+def update_score(
+    conn, score_id: int, score=None, title: str | None = None,
+    is_estimate: bool | None = None
+) -> ScoreModel:
+    """Ubah nilai / judul / tanda perkiraan satu entri berdasarkan ID (FR-12)."""
+    current = get_single_score(conn, score_id)
+    if current is None:
+        raise AppError(
+            f"Nilai dengan ID [cyan]{score_id}[/cyan] tidak ditemukan. "
+            "Gunakan [cyan]scores[/cyan] untuk melihat ID yang terdaftar."
+        )
+    
+    if score is None and title is None and is_estimate is None:
+        raise AppError("Tidak ada yang diupdate. Berikan --score, --title, dan/atau --estimate.")
+    
+    new_title = current.title
+    if title is not None:
+        new_title = title.strip()
+        if not new_title:
+            raise AppError("Judul nilai tidak boleh kosong.")
+        
+        clash = next(
+            (s for s in get_scores(conn, current.component_id)
+             if s.id != current.id and s.title == new_title),
+            None,
+        )
+        if clash is not None:
+            raise AppError(
+                f"Judul [cyan]{new_title}[/cyan] sudah dipakai nilai ID [cyan]{clash.id}[/cyan] "
+                "di komponen yang sama."
+            )
+    
+    new_score = current.score
+    if score is not None:
+        new_score = _clean_score_value(score, f"Nilai {new_title}")
+        kind = conn.execute(
+            "SELECT kind FROM components WHERE id = ?", (current.component_id,)
+        ).fetchone()[0]
+        if kind == "attendance" and new_score not in (0, 100):
+            raise AppError("Komponen presensi: nilai harus 100 (hadir) atau 0 (absen).")
+    
+    new_estimate = current.is_estimate if is_estimate is None else bool(is_estimate)
+    
+    conn.execute(
+        "UPDATE scores SET title = ?, score = ?, is_estimate = ? WHERE id = ?",
+        (new_title, new_score, int(new_estimate), current.id),
+    )
+    conn.commit()
+    
+    updated = get_single_score(conn, current.id)
+    if updated is None:  # additional check. harus nya mustahil. kalau none, gg sih
+        raise AppError(f"Nilai dengan ID [cyan]{score_id}[/cyan] gagal diupdate.")
+    
+    return updated
+
+
+def remove_score(conn, score_id: int) -> bool:
+    """Hapus satu nilai tercatat berdasarkan ID."""
+    cursor = conn.execute("DELETE FROM scores WHERE id = ?", (score_id,))
+    conn.commit()
+    return cursor.rowcount > 0

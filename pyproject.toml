@@ -23,7 +23,7 @@ dev = ["pytest"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-python_files = ["courses.py", "components.py", "main.py", "test_*.py"]
+python_files = ["courses.py", "components.py", "scores.py", "main.py", "test_*.py"]
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14.0"]

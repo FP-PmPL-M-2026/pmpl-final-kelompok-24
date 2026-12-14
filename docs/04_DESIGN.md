@@ -147,10 +147,15 @@ grades                        tanpa argumen -> help (FR-21)
   components remove CODE --name N [--force]          hapus satu komponen beserta skor nya;
                                                      tanpa --force: konfirmasi y/N
 
-  add CODE COMPONENT TITLE SCORE [--estimate]        nilai yang kurang -> prompt interaktif
+  add CODE COMPONENT TITLE SCORE [--estimate]        catat nilai; nilai yang kurang ->
+                                                     prompt interaktif; duplikat judul dan
+                                                     slot komponen penuh ditolak
   update SCORE_ID [--score X] [--title T] [--estimate 0|1]
-  remove SCORE_ID
-  scores [CODE]
+                                                     ubah nilai tercatat berdasarkan ID
+  remove SCORE_ID [--force]                          hapus nilai tercatat; tanpa --force:
+                                                     konfirmasi y/N
+  scores [CODE]                                      daftar seluruh nilai tercatat
+                                                     (opsional filter per course)
 
   attend CODE WEEK [--absent]                        tandai pertemuan hadir (100) / absen (0)
   progress [CODE]
