@@ -13,8 +13,8 @@ flowchart TB
 ```
 
 **Penjelasan:**
-1. `app.py` -> Entrypoint utama: root app Typer, opsi `--db`, dan registrasi seluruh command (group `courses`/`components` + command root `add`/`update`/`remove`/`scores`).
-2. `commands/` -> Paket berisi logic per kelompok command: `courses.py`, `components.py`, `scores.py`, dan `utils.py` (helper bersama antar command: guard course, note bobot, validator prompt).
+1. `app.py` -> Entrypoint utama ke CLI + loader commands.
+2. `commands/` -> Paket berisi logic per kelompok command: `courses.py`, `components.py`, `scores.py`, dan `utils.py`.
 3. `db.py` -> Berisi helper fungsi untuk CRUD ke database.
 4. `calc.py` -> Berisi helper fungsi untuk kalkulasi.
 5. `utils.py` -> Untuk CSV dan utils lainnya.
