@@ -7,14 +7,14 @@ Untuk stack, disini kami memakai **Python** untuk mempermudah saat development p
 ```mermaid
 flowchart TB
     user(["User"]) --> main["app.py<br/>Entrypoint: root app, --db, registrasi command"]
-    main --> commands["commands/<br/>courses, components, scores, utils"] & csv["utils.py<br/>Additional CSV & other utils"]
+    main --> commands["commands/<br/>courses, components, scores, progress, utils"] & csv["utils.py<br/>Additional CSV & other utils"]
     commands --> db["db.py<br/>Operasi CRUD ke DB"] & calc["calc.py<br/>Seluruh fungsi kalkulasi"] & csv & cli["cli.py<br/>Additional untuk cli styling"]
     db --> store[("grades.db")]
 ```
 
 **Penjelasan:**
 1. `app.py` -> Entrypoint utama ke CLI + loader commands.
-2. `commands/` -> Paket berisi logic per kelompok command: `courses.py`, `components.py`, `scores.py`, dan `utils.py`.
+2. `commands/` -> Paket berisi logic per kelompok command: `courses.py`, `components.py`, `scores.py`, `progress.py`, dan `utils.py`.
 3. `db.py` -> Berisi helper fungsi untuk CRUD ke database.
 4. `calc.py` -> Berisi helper fungsi untuk kalkulasi.
 5. `utils.py` -> Untuk CSV dan utils lainnya.
@@ -183,6 +183,7 @@ Penilaian sisa berdasarkan persebaran normal di sekitar rekor nilai user, dengan
 
 - `mean` = rata-rata skor tercatat, `spread` = max(stdev sampel, **8**) — spread minimum mencegah tiga nilai tugas yang identik menghasilkan keyakinan palsu 100%.
 - `chance = 1 - NormalDist(mean, spread).cdf(needed)` (di-clamp ke 0..1).
+- Prediksi hanya dianggap layak bila jumlah skor tercatat >= `MIN_SAMPLES` (3); di bawah itu status **thin** — kasus yang sudah pasti (secured / mustahil) tetap diputuskan walau datanya tipis.
 
 Dengan mean 72, spread 10, needed 67,5: `1 - Φ((67.5-72)/10) = Φ(0.45) ≈ 0.67` → **67%**.
 
@@ -193,6 +194,7 @@ Dengan mean 72, spread 10, needed 67,5: `1 - Φ((67.5-72)/10) = Φ(0.45) ≈ 0.6
 | Belum ada skor tercatat | "not enough data" (belum ada data target) |
 | needed ≤ 0 | "already secured" (chance 100%) — target sudah tercapai/melebihi |
 | needed > 100 | "not reachable" (chance 0%) — nilai maks tiap penilaian 100, mustahil walau seluruh sisa sempurna |
+| Jumlah skor tercatat < MIN_SAMPLES (3), di luar kasus sudah-pasti di atas | "thin" — prediksi (needed/chance) ditahan, fakta tetap tampil |
 | lainnya | "in progress" + persentase chance (estimasi) |
 
 Dilaporkan juga **projected final** = `earned + remaining * mean` — nilai akhir jika penilaian sisa diraih sesuai rata-rata saat ini.

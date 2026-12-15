@@ -1,4 +1,5 @@
 import statistics
+from dataclasses import dataclass
 from statistics import NormalDist
 from typing import TYPE_CHECKING
 
@@ -6,7 +7,10 @@ if TYPE_CHECKING:
     from .db import ComponentModel, ScoreModel
 
 # Configurasi untuk mencegah prediksi overconfidence di sample yg terlalu kecil
-SPREAD_MIN = 8.0 
+SPREAD_MIN = 8.0
+
+# Configurasi minimal jumlah skor tercatat sebelum prediksi chance dianggap layak
+MIN_SAMPLES = 3
 
 def item_weight(comp: "ComponentModel") -> float:
     """Bobot satu item komponen (persen nilai akhir yang worth satu item)."""
@@ -82,10 +86,9 @@ def projected(earned_pts: float, remaining_frac: float, mean_pct: float) -> floa
 
 
 def status(needed_pct: float | None) -> str:
-    """Klasifikasi kondisi target sesuai tabel design. needed None = belum ada data.
+    """Klasifikasi kondisi target sesuai tabel design; needed None = belum ada data.
 
-    Catatan: kasus remaining 0 dengan earned < target adalah edge yang akan
-    dibedakan di lapisan progress (bagian kedua calc).
+    Kasus remaining 0 dibedakan sendiri oleh progress().
     """
     if needed_pct is None:
         return "not enough data"
@@ -95,3 +98,116 @@ def status(needed_pct: float | None) -> str:
         return "not reachable"
     
     return "in progress"
+
+@dataclass
+class ComponentProgress:
+    """Ringkasan satu komponen untuk breakdown progress."""
+
+    name: str
+    kind: str
+    weight: int
+    count: int
+    recorded: int
+    earned: float
+
+
+@dataclass
+class ProgressResult:
+    """Seluruh metrik progress satu course; konsumen: command progress."""
+
+    target: float
+    earned: float
+    remaining: float
+    needed: float | None
+    mean: float | None
+    spread: float | None
+    chance: float | None
+    projected: float | None
+    status: str
+    components: list[ComponentProgress]
+
+
+def component_recorded(comp: "ComponentModel", scores: list["ScoreModel"]) -> int:
+    """Jumlah item komponen yang sudah tercatat."""
+    return sum(1 for s in scores if s.component_id == comp.id)
+
+
+def component_earned(comp: "ComponentModel", scores: list["ScoreModel"]) -> float:
+    """Poin terkumpul dari satu komponen (dari 100)."""
+    return sum(
+        s.score * item_weight(comp) / 100
+        for s in scores if s.component_id == comp.id
+    )
+
+
+def attendance_summary(comp: "ComponentModel", scores: list["ScoreModel"]) -> tuple[int, int] | None:
+    """(hadir, absen) untuk komponen presensi; None untuk komponen biasa."""
+    if comp.kind != "attendance":
+        return None
+
+    hadir = sum(1 for s in scores if s.component_id == comp.id and s.score > 0)
+    absen = sum(1 for s in scores if s.component_id == comp.id and s.score == 0)
+
+    return hadir, absen
+
+
+def breakdown(comps: list["ComponentModel"], scores: list["ScoreModel"]) -> list[ComponentProgress]:
+    """Ringkasan per komponen: jumlah tercatat dan poin terkumpul nya."""
+    return [
+        ComponentProgress(
+            name=c.name, kind=c.kind, weight=c.weight, count=c.count,
+            recorded=component_recorded(c, scores),
+            earned=component_earned(c, scores),
+        )
+        for c in comps
+    ]
+
+
+def progress(comps: list["ComponentModel"], scores: list["ScoreModel"], target: float) -> ProgressResult:
+    """Gabungkan seluruh metrik progress satu course (FR-14..17).
+
+    Urutan keputusan status:
+    - belum ada nilai             -> not enough data
+    - semua item tercatat         -> already secured / not reachable (fakta,
+                                     tidak terpengaruh MIN_SAMPLES)
+    - needed <= 0 / needed > 100  -> already secured / not reachable (fakta)
+    - skor tercatat < MIN_SAMPLES -> thin (zona probabilistik dengan data
+                                     terlalu tipis; metrik tetap dihitung,
+                                     UI yang menahan tampilan prediksi nya)
+    - selain itu                  -> in progress + chance
+    """
+    earned_pts = earned(comps, scores)
+    remaining_frac = remaining(comps, scores)
+    needed_val = needed(target, earned_pts, remaining_frac)
+    mean_val = mean(scores)
+    spread_val = spread(scores) if mean_val is not None else None
+    parts = breakdown(comps, scores)
+    recorded_total = sum(c.recorded for c in parts)
+
+    if mean_val is None:
+        state, chance_val = "not enough data", None
+    elif needed_val is None:
+        state = "already secured" if earned_pts >= target else "not reachable"
+        chance_val = 1.0 if state == "already secured" else 0.0
+    elif needed_val <= 0:
+        state, chance_val = "already secured", 1.0
+    elif needed_val > 100:
+        state, chance_val = "not reachable", 0.0
+    elif recorded_total < MIN_SAMPLES:
+        state, chance_val = "thin", chance(needed_val, mean_val, spread(scores))
+    else:
+        state = status(needed_val)
+        chance_val = chance(needed_val, mean_val, spread(scores))
+
+    return ProgressResult(
+        target=target,
+        earned=earned_pts,
+        remaining=remaining_frac,
+        needed=needed_val,
+        mean=mean_val,
+        spread=spread_val,
+        chance=chance_val,
+        projected=projected(earned_pts, remaining_frac, mean_val) if mean_val is not None else None,
+        status=state,
+        components=parts,
+    )

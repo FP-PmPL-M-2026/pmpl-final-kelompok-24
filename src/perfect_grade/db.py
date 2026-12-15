@@ -520,3 +520,14 @@ def remove_score(conn, score_id: int) -> bool:
     cursor = conn.execute("DELETE FROM scores WHERE id = ?", (score_id,))
     conn.commit()
     return cursor.rowcount > 0
+
+
+def get_course_scores(conn, course_code: str) -> list[ScoreModel]:
+    """Seluruh skor tercatat satu course (join components), untuk agregasi progress."""
+    cursor = conn.execute(
+        "SELECT s.id, s.component_id, s.title, s.score, s.is_estimate "
+        "FROM scores s JOIN components c ON c.id = s.component_id "
+        "WHERE c.course_code = ? ORDER BY s.id",
+        (course_code,),
+    )
+    return [_score_model(row) for row in cursor.fetchall()]

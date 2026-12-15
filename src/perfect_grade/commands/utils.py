@@ -16,7 +16,6 @@ def course_or_error(conn, code: str):
     
     return course
 
-
 def total_note(conn, code: str) -> None:
     """Note kalau total bobot komponen course tidak 100 (dipakai add/update/remove)."""
     total = sum(c.weight for c in db.get_components(conn, code))

@@ -1,10 +1,9 @@
-"""Entrypoint: root app, opsi --db, dan registrasi seluruh command."""
 import typer
 
 from typing import Annotated
 
 from . import db
-from .commands import components, courses, scores
+from .commands import components, courses, progress, scores
 from .utils import console, AppError, AppContext
 
 app = typer.Typer()
@@ -15,6 +14,7 @@ app.command("add")(scores.add_score)
 app.command("update")(scores.update_score)
 app.command("remove")(scores.remove_score)
 app.command("scores")(scores.scores_list)
+app.command("progress")(progress.progress_cmd)
 
 @app.callback()
 def root(

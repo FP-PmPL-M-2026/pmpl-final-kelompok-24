@@ -9,7 +9,7 @@ Aplikasi harus bisa menyimpan data dan tracking courses, grades, dan target user
 - **Must have:** Courses, component, scores CRUD, auto init database
 - **Should have:** Attendance/presensi, Impor/ekspor CSV
 - **Could have:** Breakdown detail progress, filter/sort, deployment build ke executable
-- **Won't have:** GUI dalam bentuk terminal (TUI)
+- **Won't have:** GUI dalam bentuk terminal (TUI), Progress berupa pacing
 
 ## Functional Requirements
 
