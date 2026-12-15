@@ -6,18 +6,20 @@ Untuk stack, disini kami memakai **Python** untuk mempermudah saat development p
 
 ```mermaid
 flowchart TB
-    user(["User"]) --> main["app.py<br/>Main logic, input, output"]
-    main --> db["db.py<br/>Operasi CRUD ke DB"] & calc["calc.py<br/>Seluruh fungsi kalkulasi"] & utils["utils.py<br/>Additional untuk CSV"] & cli["cli.py<br/>Additional untuk cli styling"]
+    user(["User"]) --> main["app.py<br/>Entrypoint: root app, --db, registrasi command"]
+    main --> commands["commands/<br/>courses, components, scores, utils"] & csv["utils.py<br/>Additional CSV & other utils"]
+    commands --> db["db.py<br/>Operasi CRUD ke DB"] & calc["calc.py<br/>Seluruh fungsi kalkulasi"] & csv & cli["cli.py<br/>Additional untuk cli styling"]
     db --> store[("grades.db")]
 ```
 
 **Penjelasan:**
-1. `app.py` -> Entrypoint utama yang mengatur logic utama, input (command dan arg), dan output ke cli
-2. `db.py` -> Berisi helper fungsi untuk CRUD ke database.
-3. `calc.py` -> Berisi helper fungsi untuk kalkulasi.
-4. `utils.py` -> Utility untuk impor/ekspor CSV.
-5. `cli.py` -> Util tambahan khusus untuk cli styling.
-6. `grades.db` -> Database yang menyimpan data course, komponen, dan nilai.
+1. `app.py` -> Entrypoint utama: root app Typer, opsi `--db`, dan registrasi seluruh command (group `courses`/`components` + command root `add`/`update`/`remove`/`scores`).
+2. `commands/` -> Paket berisi logic per kelompok command: `courses.py`, `components.py`, `scores.py`, dan `utils.py` (helper bersama antar command: guard course, note bobot, validator prompt).
+3. `db.py` -> Berisi helper fungsi untuk CRUD ke database.
+4. `calc.py` -> Berisi helper fungsi untuk kalkulasi.
+5. `utils.py` -> Untuk CSV dan utils lainnya.
+6. `cli.py` -> Util tambahan khusus untuk cli styling.
+7. `grades.db` -> Database yang menyimpan data course, komponen, dan nilai.
 
 ## 2. Data Design (ERD)
 

@@ -8,7 +8,8 @@ from unittest.mock import patch
 from typer.testing import CliRunner
 
 import perfect_grade.app as app_mod
-from perfect_grade import db
+from perfect_grade import cli as cli_mod, db
+from perfect_grade.commands import components as components_mod
 from perfect_grade.utils import AppError
 
 runner = CliRunner()
@@ -77,13 +78,13 @@ def expect_app_error(fn, *args, text: str = "", **kw) -> None:
 
 
 def stub_confirm(value):
-    return patch.object(app_mod.cli, "confirm", return_value=value)
+    return patch.object(cli_mod, "confirm", return_value=value)
 
 
 def stub_text(*answers):
-    return patch.object(app_mod.cli, "text", side_effect=list(answers))
+    return patch.object(cli_mod, "text", side_effect=list(answers))
 
 
 def patch_collector(specs):
     """Collector interaktif tidak bisa jalan di non-tty -> patch dengan specs tetap."""
-    return patch.object(app_mod, "_collect_components", lambda: specs)
+    return patch.object(components_mod, "_collect_components", lambda: specs)

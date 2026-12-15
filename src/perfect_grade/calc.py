@@ -1,13 +1,3 @@
-"""Kalkulasi nilai: fungsi murni tanpa SQL / I/O, biar gampang diuji terpisah.
-
-Definisi (bobot dalam persen, lihat docs/04_design.md bagian 4):
-- bobot item komponen c = c.weight / c.count
-- earned    = poin terkumpul (dari 100) = sum(score * bobot_item / 100)
-- remaining = bobot item yang belum tercatat, sebagai fraksi dari 100 (0..1)
-- needed    = (target - earned) / remaining -> rata-rata (%) yang harus diraih
-  di seluruh penilaian sisa agar tepat mencapai target; None bila tidak ada
-  penilaian tersisa.
-"""
 import statistics
 from statistics import NormalDist
 from typing import TYPE_CHECKING
@@ -15,8 +5,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .db import ComponentModel, ScoreModel
 
-SPREAD_MIN = 8.0  # spread minimum: nilai seragam tidak boleh bikin overconfident
-
+# Configurasi untuk mencegah prediksi overconfidence di sample yg terlalu kecil
+SPREAD_MIN = 8.0 
 
 def item_weight(comp: "ComponentModel") -> float:
     """Bobot satu item komponen (persen nilai akhir yang worth satu item)."""

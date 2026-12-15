@@ -1,1 +1,1 @@
-# do not delete, required for uv run to work.
+# do not delete: required for pytest to work.

@@ -1,3 +1,7 @@
+"""
+Self explanatory: CLI helper untuk membantu prompt input, output, dan styling
+"""
+
 import asyncio
 import os
 import time
