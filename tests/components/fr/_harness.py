@@ -23,7 +23,6 @@ def fresh_db(prefix: str) -> str:
         os.remove(path)
     return path
 
-
 def cleanup(path: str) -> None:
     gc.collect()
     try:
@@ -31,12 +30,10 @@ def cleanup(path: str) -> None:
     except PermissionError:
         pass  # shell / shutdown membersihkan sisanya
 
-
 def make_run(db_path: str):
     def run(*args):
         return runner.invoke(app_mod.app, ["--db", db_path, *args])
     return run
-
 
 def session(prefix: str):
     """db test + runner + conn siap pakai; file db dibersihkan otomatis di akhir."""
@@ -50,22 +47,18 @@ def session(prefix: str):
     atexit.register(_teardown)
     return make_run(tmp), conn
 
-
 def expect_ok(r, text: str) -> None:
     assert r.exit_code == 0, (r.exit_code, r.output)
     assert text in r.output, (text, r.output)
-
 
 def expect_error(r, text: str) -> None:
     """AppError: exit 1, pesan ada di output atau di exception."""
     assert r.exit_code == 1, (r.exit_code, r.output)
     assert text in (r.output + str(r.exception or "")), (text, r.output, r.exception)
 
-
 def expect_usage_error(r) -> None:
     """Validasi typer/click gagal: exit 2."""
     assert r.exit_code == 2, (r.exit_code, r.output)
-
 
 def expect_app_error(fn, *args, text: str = "", **kw) -> None:
     """Panggil fn langsung (db level) dan pastikan AppError dengan pesan yang tepat."""
@@ -76,14 +69,18 @@ def expect_app_error(fn, *args, text: str = "", **kw) -> None:
         if text:
             assert text in e.message, (text, e.message)
 
-
 def stub_confirm(value):
     return patch.object(cli_mod, "confirm", return_value=value)
-
 
 def stub_text(*answers):
     return patch.object(cli_mod, "text", side_effect=list(answers))
 
+def stub_combobox(*answers):
+    return patch.object(cli_mod, "combobox", side_effect=list(answers))
+
+
+def stub_select(*answers):
+    return patch.object(cli_mod, "select", side_effect=list(answers))
 
 def patch_collector(specs):
     """Collector interaktif tidak bisa jalan di non-tty -> patch dengan specs tetap."""

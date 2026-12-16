@@ -11,7 +11,7 @@ from perfect_grade import db
 
 from components.fr._harness import (
     expect_error, expect_ok, expect_usage_error,
-    session, stub_confirm, stub_text,
+    session, stub_combobox, stub_confirm, stub_text,
 )
 
 run, conn = session("fr_courses")
@@ -112,3 +112,25 @@ def test_fr05_remove_with_force():
 
 def test_fr05_remove_unknown_course_rejected():
     expect_error(run("courses", "remove", "GONE", "--force"), "tidak ditemukan")
+
+def test_update_no_args_picks_course_via_combobox():
+    # stub_text me-replace cli.text sepenuhnya: default parameter nya tidak jalan,
+    # jadi nama harus diisi eksplisit (kosong = "" mentah, bukan fallback ke nama lama).
+    with stub_combobox("IF101"), stub_text("Basis Data Lanjut", "92"):
+        r = run("courses", "update")
+    expect_ok(r, "Updated course")
+    assert db.get_single_course(conn, "IF101").target == 92
+
+def test_remove_no_args_picks_course_via_combobox():
+    db.add_course(conn, "DELME", "Hapus Aku", 60)
+    with stub_combobox("DELME"):
+        r = run("courses", "remove", "--force")
+    expect_ok(r, "Removed course")
+    assert db.get_single_course(conn, "DELME") is None
+
+def test_remove_no_args_confirm_declined_keeps_course():
+    db.add_course(conn, "KEEPME", "Tetap Ada", 60)
+    with stub_combobox("KEEPME"), stub_confirm(False):
+        r = run("courses", "remove")
+    expect_ok(r, "Dibatalkan")
+    assert db.get_single_course(conn, "KEEPME") is not None

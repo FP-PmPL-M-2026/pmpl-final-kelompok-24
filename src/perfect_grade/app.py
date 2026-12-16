@@ -3,7 +3,7 @@ import typer
 from typing import Annotated
 
 from . import db
-from .commands import attendance, components, courses, progress, scores
+from .commands import attendance, components, courses, csv, progress, scores
 from .utils import console, AppError, AppContext
 
 app = typer.Typer()
@@ -16,6 +16,8 @@ app.command("remove")(scores.remove_score)
 app.command("scores")(scores.scores_list)
 app.command("progress")(progress.progress_cmd)
 app.command("attend")(attendance.attend)
+app.command("export")(csv.export_csv)
+app.command("import")(csv.import_csv)
 
 @app.callback()
 def root(

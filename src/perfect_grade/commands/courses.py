@@ -6,7 +6,7 @@ from typing import Annotated
 from .. import db, cli
 from ..utils import console, AppError, get_app_context, format_number, components_summary
 from .components import components_setup
-from .utils import course_or_error
+from .utils import course_or_error, pick_course
 
 
 courses_app = typer.Typer(help="Add, list, update or delete courses.")
@@ -76,11 +76,12 @@ def courses_add(
 @courses_app.command("update")
 def courses_update(
     ctx: typer.Context,
-    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
+    code: Annotated[str | None, typer.Argument(help="Course code. ex: SE")] = None,
     name: Annotated[str | None, typer.Option("--name", help="Course name baru.")] = None,
     target: Annotated[int | None, typer.Option("--target", help="Grade target baru. (0-100)", min=0, max=100)] = None,
 ) -> None:
     app_ctx = get_app_context(ctx)
+    code = pick_course(app_ctx.conn, code, "Update course yang mana?")
     course = course_or_error(app_ctx.conn, code)
 
     if name is None and target is None:
@@ -103,10 +104,11 @@ def courses_update(
 @courses_app.command("remove")
 def courses_remove(
     ctx: typer.Context,
-    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
+    code: Annotated[str | None, typer.Argument(help="Course code. ex: SE")] = None,
     force: Annotated[bool, typer.Option("--force", help="Skip confirmation.")] = False,
 ) -> None:
     app_ctx = get_app_context(ctx)
+    code = pick_course(app_ctx.conn, code, "Hapus course yang mana?")
     course = course_or_error(app_ctx.conn, code)
 
     if not force:

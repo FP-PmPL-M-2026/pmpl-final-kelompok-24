@@ -9,7 +9,7 @@ from typing import Annotated
 
 from .. import db, cli
 from ..utils import console, AppError, get_app_context, format_number
-from .utils import course_or_error, score_validator
+from .utils import course_or_error, pick_component, pick_course, score_validator
 
 
 def add_score(
@@ -21,20 +21,13 @@ def add_score(
     estimate: Annotated[bool, typer.Option("--estimate", help="Tandai sebagai perkiraan.")] = False,
 ) -> None:
     app_ctx = get_app_context(ctx)
-    if not code:
-        code = cli.text(
-            "Nilai ini untuk course apa?",
-            placeholder="ex. SE",
-            validate=lambda c: len(c) > 0 or "Code is required."
-        )
+    code = pick_course(app_ctx.conn, code, "Nilai ini untuk course apa?")
     course = course_or_error(app_ctx.conn, code)
-    
-    if not component:
-        component = cli.text(
-            f"Nilai untuk [cyan]{course.name}[/cyan] masuk komponen mana?",
-            placeholder="ex. Tugas, Kuis, ETS, EAS, Presensi",
-            validate=lambda n: len(n) > 0 or "Component is required."
-        )
+
+    component = pick_component(
+        app_ctx.conn, code, component,
+        f"Nilai untuk [cyan]{course.name}[/cyan] masuk komponen mana?",
+    )
     comp = db.get_single_component(app_ctx.conn, code, component)
     if comp is None:
         raise AppError(f"Komponen [cyan]{component}[/cyan] tidak ada di [cyan]{code}[/cyan]. Gunakan [cyan]components list {code}[/cyan] untuk melihat daftarnya.")

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from .utils import AppError
+from .utils import AppError, format_number
 
 
 @dataclass
@@ -28,6 +28,26 @@ class ScoreModel:
     title: str
     score: float
     is_estimate: bool
+
+@dataclass
+class ImportAction:
+    """Satu baris CSV yang sudah dinilai db: aksi apa yang akan dijalankan."""
+    rtype: str                  # course | component | score
+    line: int                   # nomor baris di file (header = baris 1)
+    action: str                 # add | skip | overwrite
+    path: str                   # CS101 | CS101/Tugas | CS101/Tugas/T1
+    detail: str                 # deskripsi perubahan untuk preview; "" bila sama
+    code: str = ""
+    name: str = ""              # nama course / komponen
+    target: float | None = None
+    weight: int | None = None
+    count: int | None = None
+    kind: str | None = None
+    title: str | None = None
+    score: float | None = None
+    is_estimate: int = 0
+    db_id: int | None = None    # id baris existing untuk skip / overwrite
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS courses (
@@ -520,6 +540,261 @@ def remove_score(conn, score_id: int) -> bool:
     cursor = conn.execute("DELETE FROM scores WHERE id = ?", (score_id,))
     conn.commit()
     return cursor.rowcount > 0
+
+
+def _same_value(a: float, b: float) -> bool:
+    """Dua nilai float dianggap sama bila bedanya di bawah presisi tampilan."""
+    return abs(a - b) < 1e-9
+
+
+def plan_import(conn, rows: list[dict]) -> list[ImportAction]:
+    return _classify_import(conn, rows)
+
+
+def _classify_import(conn, rows: list[dict]) -> list[ImportAction]:
+    """Nilai dan bandingkan tiap baris dengan isi database (read-only)."""
+    actions: list[ImportAction] = []
+    courses: set[str] = set()
+    comps: dict[tuple[str, str], dict] = {}  # (code, nama) -> info file + db
+
+    for row in rows:
+        n = row.get("_line", "?")
+        rtype = (row.get("type") or "").strip().lower()
+        code = (row.get("code") or "").strip()
+
+        if rtype == "course":
+            if not code:
+                raise AppError(f"Baris {n}: kode course tidak boleh kosong.")
+            if code in courses:
+                raise AppError(f"Baris {n}: course [cyan]{code}[/cyan] muncul lebih dari satu kali di file.")
+            name = (row.get("name") or "").strip()
+            if not name:
+                raise AppError(f"Baris {n}: nama course tidak boleh kosong.")
+            target = _clean_score_value(row.get("target"), f"Baris {n}: target")
+
+            existing = get_single_course(conn, code)
+            if existing is None:
+                action = "add"
+                detail = f"'{name}', target {format_number(target)}"
+            elif existing.name == name and _same_value(existing.target, target):
+                action, detail = "skip", ""
+            else:
+                action = "overwrite"
+                detail = (
+                    f"'{existing.name}', target {format_number(existing.target)}"
+                    f" -> '{name}', target {format_number(target)}"
+                )
+
+            actions.append(ImportAction(
+                rtype="course", line=n, action=action, path=code, detail=detail,
+                code=code, name=name, target=target,
+            ))
+            courses.add(code)
+
+        elif rtype == "component":
+            if not code:
+                raise AppError(f"Baris {n}: kode course tidak boleh kosong.")
+            if code not in courses:
+                raise AppError(
+                    f"Baris {n}: course [cyan]{code}[/cyan] belum ada di file; "
+                    "taruh baris course nya sebelum komponen."
+                )
+            try:
+                clean = _clean_component({
+                    "name": row.get("component"), "weight": row.get("weight"),
+                    "count": row.get("count"), "kind": row.get("kind"),
+                })
+            except AppError as exc:
+                raise AppError(f"Baris {n}: {exc.message}")
+            if (code, clean["name"]) in comps:
+                raise AppError(
+                    f"Baris {n}: komponen [cyan]{clean['name']}[/cyan] muncul "
+                    f"lebih dari satu kali di [cyan]{code}[/cyan]."
+                )
+
+            existing = get_single_component(conn, code, clean["name"])
+            db_titles: dict[str, tuple[float, int, int]] = {}
+            if existing is not None:
+                for s in conn.execute(
+                    "SELECT id, title, score, is_estimate FROM scores WHERE component_id = ?",
+                    (existing.id,),
+                ):
+                    db_titles[s["title"]] = (s["score"], s["is_estimate"], s["id"])
+                used = len(db_titles)
+            else:
+                used = 0
+
+            if existing is None:
+                action = "add"
+                detail = f"weight {clean['weight']}, {clean['count']}x, {clean['kind']}"
+            elif (existing.weight == clean["weight"]
+                    and existing.count == clean["count"] and existing.kind == clean["kind"]):
+                action, detail = "skip", ""
+            else:
+                if clean["count"] < used:
+                    raise AppError(
+                        f"Baris {n}: komponen [cyan]{clean['name']}[/cyan] dipakai "
+                        f"{used} skor; jumlah item tidak boleh turun di bawah itu."
+                    )
+                action = "overwrite"
+                detail = (
+                    f"weight {existing.weight}, {existing.count}x, {existing.kind}"
+                    f" -> weight {clean['weight']}, {clean['count']}x, {clean['kind']}"
+                )
+
+            comps[(code, clean["name"])] = {
+                "db_id": existing.id if existing else None,
+                "count": clean["count"], "kind": clean["kind"],
+                "titles": set(), "db_titles": db_titles,
+            }
+            actions.append(ImportAction(
+                rtype="component", line=n, action=action,
+                path=f"{code}/{clean['name']}", detail=detail,
+                code=code, name=clean["name"],
+                weight=clean["weight"], count=clean["count"], kind=clean["kind"],
+                db_id=existing.id if existing else None,
+            ))
+
+        elif rtype == "score":
+            comp_name = (row.get("component") or "").strip()
+            title = (row.get("title") or "").strip()
+            if not code:
+                raise AppError(f"Baris {n}: kode course tidak boleh kosong.")
+            info = comps.get((code, comp_name))
+            if info is None:
+                raise AppError(
+                    f"Baris {n}: komponen [cyan]{comp_name}[/cyan] belum ada di file "
+                    f"untuk [cyan]{code}[/cyan]; taruh baris component nya dulu."
+                )
+            if not title:
+                raise AppError(f"Baris {n}: judul nilai tidak boleh kosong.")
+            if title in info["titles"]:
+                raise AppError(
+                    f"Baris {n}: nilai [cyan]{title}[/cyan] muncul lebih dari "
+                    f"satu kali di [cyan]{comp_name}[/cyan]."
+                )
+            occupied = len(info["titles"] | set(info["db_titles"]))
+            if occupied >= info["count"]:
+                raise AppError(
+                    f"Baris {n}: komponen [cyan]{comp_name}[/cyan] penuh "
+                    f"({info['count']} item)."
+                )
+            score = _clean_score_value(row.get("score"), f"Baris {n}: nilai {title}")
+            if info["kind"] == "attendance" and score not in (0, 100):
+                raise AppError(
+                    f"Baris {n}: komponen presensi [cyan]{comp_name}[/cyan]: "
+                    "nilai harus 100 (hadir) atau 0 (absen)."
+                )
+            estimate = (row.get("is_estimate") or "").strip()
+            if estimate not in ("", "0", "1"):
+                raise AppError(f"Baris {n}: is_estimate harus 0 atau 1.")
+            est = int(estimate == "1")
+
+            db_score = info["db_titles"].get(title)
+            if db_score is None:
+                action = "add"
+                detail = format_number(score) + (" (estimasi)" if est else "")
+            elif _same_value(db_score[0], score) and db_score[1] == est:
+                action, detail = "skip", ""
+            else:
+                action = "overwrite"
+                old = format_number(db_score[0]) + (" (estimasi)" if db_score[1] else "")
+                new = format_number(score) + (" (estimasi)" if est else "")
+                detail = f"{old} -> {new}"
+
+            actions.append(ImportAction(
+                rtype="score", line=n, action=action,
+                path=f"{code}/{comp_name}/{title}", detail=detail,
+                code=code, name=comp_name, title=title,
+                score=score, is_estimate=est,
+                db_id=db_score[2] if db_score else None,
+            ))
+            info["titles"].add(title)
+
+        else:
+            raise AppError(f"Baris {n}: type harus course, component, atau score.")
+
+    return actions
+
+
+def import_data(conn, rows: list[dict]) -> dict:
+    try:
+        actions = _classify_import(conn, rows)
+        counts = _write_import(conn, actions)
+
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+    return counts
+
+def _write_import(conn, actions: list[ImportAction]) -> dict:
+    counts = {"courses": 0, "components": 0, "scores": 0}
+    comps: dict[tuple[str, str], dict] = {}  # (code, nama) -> {id, count, kind}
+
+    for a in actions:
+        if a.rtype == "course":
+            if a.action == "skip":
+                continue
+            try:
+                if a.action == "add":
+                    conn.execute(
+                        "INSERT INTO courses (code, name, target) VALUES (?, ?, ?)",
+                        (a.code, a.name, a.target),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE courses SET name = ?, target = ? WHERE code = ?",
+                        (a.name, a.target, a.code),
+                    )
+            except sqlite3.IntegrityError:
+                raise AppError(f"Baris {a.line}: course [cyan]{a.code}[/cyan] sudah terdaftar di database.")
+            counts["courses"] += 1
+
+        elif a.rtype == "component":
+            if a.action == "add":
+                try:
+                    cursor = conn.execute(
+                        "INSERT INTO components (course_code, name, weight, count, kind) "
+                        "VALUES (?, ?, ?, ?, ?)",
+                        (a.code, a.name, a.weight, a.count, a.kind),
+                    )
+                except sqlite3.IntegrityError:
+                    raise AppError(
+                        f"Baris {a.line}: komponen [cyan]{a.name}[/cyan] "
+                        f"sudah ada di [cyan]{a.code}[/cyan]."
+                    )
+                comp_id = cursor.lastrowid
+            else:  # skip / overwrite: id existing sudah dicatat saat klasifikasi
+                comp_id = a.db_id
+                if a.action == "overwrite":
+                    conn.execute(
+                        "UPDATE components SET weight = ?, count = ?, kind = ? WHERE id = ?",
+                        (a.weight, a.count, a.kind, comp_id),
+                    )
+            comps[(a.code, a.name)] = {"id": comp_id, "count": a.count, "kind": a.kind}
+            if a.action != "skip":
+                counts["components"] += 1
+
+        elif a.rtype == "score":
+            if a.action == "skip":
+                continue
+            info = comps[(a.code, a.name)]
+            if a.action == "add":
+                conn.execute(
+                    "INSERT INTO scores (component_id, title, score, is_estimate) "
+                    "VALUES (?, ?, ?, ?)",
+                    (info["id"], a.title, a.score, a.is_estimate),
+                )
+            else:
+                conn.execute(
+                    "UPDATE scores SET score = ?, is_estimate = ? WHERE id = ?",
+                    (a.score, a.is_estimate, a.db_id),
+                )
+            counts["scores"] += 1
+
+    return counts
 
 
 def get_course_scores(conn, course_code: str) -> list[ScoreModel]:

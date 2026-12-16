@@ -110,9 +110,11 @@ def _bar(earned_pct: int, target: float, cells: int, tier: str) -> Text:
     return t
 
 
-def _comp_bar(mean_pct: float | None) -> Text:
-    """Bar breakdown: em dash bold = rata-rata nilai komponen, per 5%."""
-    fill = 0 if mean_pct is None else min(OVERVIEW_CELLS, max(0, round(mean_pct / 5)))
+def _comp_bar(share_pct: float) -> Text:
+    """Bar breakdown: isi = poin komponen yang sudah terkumpul dari 100,
+    yaitu total nilai dibagi maksimal komponen (mis. 1 dari 16 item
+    bernilai 100 -> 100/16 = 6.25), per 5%."""
+    fill = min(OVERVIEW_CELLS, max(0, round(share_pct / 5)))
     t = Text("[")
     t.append("\u2014" * fill, style="bold")
     t.append(" " * (OVERVIEW_CELLS - fill) + "]")
@@ -240,10 +242,11 @@ def _detail(conn, course) -> None:
     width = max(len(prog.name) for prog in p.components)
     for prog, model in zip(p.components, comps):  # breakdown urutannya sama dgn comps
         cmean = calc.mean([s for s in scores if s.component_id == model.id])
+        share = 100 * prog.earned / prog.weight  # poin terkumpul komponen, dari 100
         t = Text("  ")
         t.append(f"{prog.name:<{width}}")
         t.append(f"  ({prog.recorded}/{prog.count})".ljust(9))
-        t.append(_comp_bar(cmean))
+        t.append(_comp_bar(share))
         t.append("  ")
         t.append(format_number(cmean) if cmean is not None else "\u2014")
         console.print(t)

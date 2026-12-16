@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from perfect_grade import db
 
 from components.fr._harness import (
-    expect_app_error, expect_error, expect_ok, expect_usage_error,
-    patch_collector, session, stub_confirm, stub_text,
+    cleanup, expect_app_error, expect_error, expect_ok,
+    fresh_db, make_run, patch_collector, session, stub_combobox, stub_confirm, stub_text,
 )
 
 run, conn = session("fr_components")
@@ -278,9 +278,35 @@ def test_components_remove_unknown_rejected():
     expect_error(run("components", "remove", "CA102", "--name", "NOPE", "--force"), "tidak ada di")
 
 
-def test_components_update_requires_name_option():
-    expect_usage_error(run("components", "update", "CA102", "--weight", "10"))
+def test_components_update_no_args_picks_via_combobox():
+    with stub_combobox("CA102", "Tugas"):
+        r = run("components", "update", "--weight", "10")
+    expect_ok(r, "Updated component")
+    assert db.get_single_component(conn, "CA102", "Tugas").weight == 10
 
 
-def test_components_remove_requires_name_option():
-    expect_usage_error(run("components", "remove", "CA102", "--force"))
+def test_components_remove_combobox_then_confirm_declined():
+    with stub_combobox("CA102", "Exam"), stub_confirm(False):
+        r = run("components", "remove")
+    expect_ok(r, "Dibatalkan")
+    assert db.get_single_component(conn, "CA102", "Exam") is not None
+
+
+def test_components_remove_no_args_picks_via_combobox():
+    with stub_combobox("CA102", "Exam"):
+        r = run("components", "remove", "--force")
+    expect_ok(r, "Removed component")
+    assert db.get_single_component(conn, "CA102", "Exam") is None
+
+
+def test_components_update_course_without_components_rejected():
+    p = fresh_db("components_nocomp")
+    try:
+        runner = make_run(p)
+        with stub_confirm(False):
+            r = runner("courses", "add", "--code", "EMPTY2", "--name", "Kosong", "--target", "70")
+        expect_ok(r, "Added course")
+        with stub_combobox("EMPTY2"):
+            expect_error(runner("components", "update"), "Belum ada komponen")
+    finally:
+        cleanup(p)

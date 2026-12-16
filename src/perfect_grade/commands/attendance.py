@@ -5,15 +5,18 @@ from typing import Annotated
 
 from .. import db, cli
 from ..utils import console, AppError, get_app_context
-from .utils import course_or_error
+from .utils import course_or_error, pick_course, week_validator
 
 
 def attend(
     ctx: typer.Context,
-    code: Annotated[str, typer.Argument(help="Course code. ex: IF")],
-    week: Annotated[int, typer.Argument(min=1, help="Nomor pertemuan. ex: 1")],
+    code: Annotated[str | None, typer.Argument(help="Course code. ex: IF")] = None,
+    week: Annotated[int | None, typer.Argument(min=1, help="Nomor pertemuan. ex: 1")] = None,
 ) -> None:
     app_ctx = get_app_context(ctx)
+
+    # Course kosong -> dipilih lewat combobox.
+    code = pick_course(app_ctx.conn, code, "Presensi course yang mana?")
 
     # Memastikan course tersedia.
     course_or_error(app_ctx.conn, code)
@@ -36,7 +39,15 @@ def attend(
 
     component = components[0]
 
-    # Memastikan nomor pertemuan tidak melebihi jumlah item.
+    # Minggu kosong -> ditanyakan dengan validasi 1..jumlah item.
+    if week is None:
+        week = int(cli.text(
+            f"Pertemuan ke berapa untuk [cyan]{component.name}[/cyan]?",
+            placeholder=f"1-{component.count}",
+            validate=week_validator(component.count),
+        ))
+
+    # Memastikan nomor pertemuan tidak melebihi jumlah item (week eksplisit).
     if week > component.count:
         raise AppError(
             f"Pertemuan maksimal untuk [cyan]{component.name}[/cyan] "

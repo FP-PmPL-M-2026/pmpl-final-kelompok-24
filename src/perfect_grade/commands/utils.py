@@ -1,7 +1,7 @@
 """Helper bersama antar modul command: guard course, note bobot, validator prompt."""
 from typing import Callable
 
-from .. import db
+from .. import cli, db
 from ..utils import console, AppError
 
 
@@ -49,4 +49,45 @@ def score_validator(v) -> str | bool:
         "Nilai nya harus angka." if not v.replace(".", "", 1).isdigit()
         else "Nilai harus antara 0 dan 100." if not 0 <= float(v) <= 100
         else True
+    )
+
+
+def week_validator(max_week: int) -> Callable[[str], str | bool]:
+    """Validator prompt nomor pertemuan: bilangan bulat 1 sampai max_week."""
+    def check(w) -> str | bool:
+        if not w.isdigit():
+            return "Nomor pertemuan harus bilangan bulat."
+        if not 1 <= int(w) <= max_week:
+            return f"Nomor pertemuan harus antara 1 dan {max_week}."
+        return True
+    return check
+
+
+def pick_course(conn, code: str | None, question: str = "Course yang mana?") -> str:
+    """Code apa adanya; kalau kosong, combobox pencarian course (pre-fetch sekali, filter in-memory)."""
+    if code:
+        return code
+    courses = db.list_courses(conn)
+    if not courses:
+        raise AppError("Belum ada course. Tambah dulu pakai [cyan]courses add[/cyan].")
+    return cli.combobox(
+        question,
+        [(f"{c.code} {c.name}", c.code) for c in courses],
+        placeholder="ex. SE, atau nama course",
+    )
+
+
+def pick_component(conn, code: str, name: str | None, question: str = "Komponen yang mana?") -> str:
+    """Nama komponen apa adanya; kalau kosong, combobox daftar komponen course."""
+    if name:
+        return name
+    comps = db.get_components(conn, code)
+    if not comps:
+        raise AppError(
+            f"Belum ada komponen di [cyan]{code}[/cyan]. "
+            f"Atur pakai [cyan]components setup {code}[/cyan]."
+        )
+    return cli.combobox(
+        question,
+        [(f"{c.name} {c.weight}% x{c.count}", c.name) for c in comps],
     )

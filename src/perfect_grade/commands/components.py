@@ -4,8 +4,10 @@ import typer
 from typing import Annotated
 
 from .. import db, cli
-from ..utils import console, AppError, get_app_context
-from .utils import count_validator, course_or_error, total_note, weight_validator
+from ..utils import console, AppError, get_app_context, format_number
+from .utils import (
+    count_validator, course_or_error, pick_component, pick_course, total_note, weight_validator,
+)
 
 
 components_app = typer.Typer(help="Setup, list, add, update or delete components of a course.")
@@ -63,29 +65,39 @@ def _collect_components() -> list[dict]:
 @components_app.command("list")
 def components_list(
     ctx: typer.Context,
-    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
+    code: Annotated[str | None, typer.Argument(help="Course code. ex: SE")] = None,
 ) -> None:
     app_ctx = get_app_context(ctx)
+    code = pick_course(app_ctx.conn, code, "Lihat komponen course yang mana?")
     course_or_error(app_ctx.conn, code)
 
     comps = db.get_components(app_ctx.conn, code)
     if not comps:
         console.print(f"Belum ada komponen di [cyan]{code}[/cyan]. Atur pakai [cyan]components setup {code}[/cyan].")
         return
-    values = [[c.name, f"{c.weight}%", str(c.count), c.kind] for c in comps]
-    cli.render_list(["Nama", "Bobot", "Item", "Tipe"], values)
+    filled: dict[int, int] = {}
+    for s in db.get_course_scores(app_ctx.conn, code):
+        filled[s.component_id] = filled.get(s.component_id, 0) + 1
+
+    values = [
+        [c.name, f"{c.weight}%", str(c.count),
+         f"{format_number(filled.get(c.id, 0) / c.count * 100)}%", c.kind]
+        for c in comps
+    ]
+    cli.render_list(["Nama", "Bobot", "Item", "Terisi", "Tipe"], values)
 
 
 @components_app.command("add")
 def components_add(
     ctx: typer.Context,
-    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
+    code: Annotated[str | None, typer.Argument(help="Course code. ex: SE")] = None,
     name: Annotated[str | None, typer.Option("--name", help="Component name. ex: Tugas")] = None,
     weight: Annotated[int | None, typer.Option("--weight", help="Bobot dalam persen (bilangan bulat).")] = None,
     count: Annotated[int | None, typer.Option("--count", help="Jumlah item.")] = None,
     kind: Annotated[str | None, typer.Option("--kind", help="score / attendance.")] = None,
 ) -> None:
     app_ctx = get_app_context(ctx)
+    code = pick_course(app_ctx.conn, code, "Komponen baru untuk course yang mana?")
     course_or_error(app_ctx.conn, code)
 
     remaining = 100 - sum(c.weight for c in db.get_components(app_ctx.conn, code))
@@ -126,9 +138,10 @@ def components_add(
 @components_app.command("setup")
 def components_setup(
     ctx: typer.Context,
-    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
+    code: Annotated[str | None, typer.Argument(help="Course code. ex: SE")] = None,
 ) -> None:
     app_ctx = get_app_context(ctx)
+    code = pick_course(app_ctx.conn, code, "Setup komponen course yang mana?")
     course = course_or_error(app_ctx.conn, code)
 
     existing = db.get_components(app_ctx.conn, code)
@@ -150,13 +163,16 @@ def components_setup(
 @components_app.command("update")
 def components_update(
     ctx: typer.Context,
-    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
-    name: Annotated[str, typer.Option("--name", help="Component name. ex: Tugas")],
+    code: Annotated[str | None, typer.Argument(help="Course code. ex: SE")] = None,
+    name: Annotated[str | None, typer.Option("--name", help="Component name. ex: Tugas")] = None,
     weight: Annotated[int | None, typer.Option("--weight", help="Bobot baru dalam persen (bilangan bulat).")] = None,
     count: Annotated[int | None, typer.Option("--count", help="Jumlah item baru.")] = None,
     kind: Annotated[str | None, typer.Option("--kind", help="score / attendance.")] = None,
 ) -> None:
     app_ctx = get_app_context(ctx)
+    code = pick_course(app_ctx.conn, code, "Update komponen di course yang mana?")
+    course_or_error(app_ctx.conn, code)
+    name = pick_component(app_ctx.conn, code, name, "Update komponen yang mana?")
     current = db.get_single_component(app_ctx.conn, code, name)
     if current is None:
         raise AppError(f"Komponen [cyan]{name}[/cyan] tidak ada di [cyan]{code}[/cyan]. Gunakan [cyan]components setup {code}[/cyan] untuk mengaturnya.")
@@ -187,11 +203,14 @@ def components_update(
 @components_app.command("remove")
 def components_remove(
     ctx: typer.Context,
-    code: Annotated[str, typer.Argument(help="Course code. ex: SE")],
-    name: Annotated[str, typer.Option("--name", help="Component name. ex: Tugas")],
+    code: Annotated[str | None, typer.Argument(help="Course code. ex: SE")] = None,
+    name: Annotated[str | None, typer.Option("--name", help="Component name. ex: Tugas")] = None,
     force: Annotated[bool, typer.Option("--force", help="Skip confirmation.")] = False,
 ) -> None:
     app_ctx = get_app_context(ctx)
+    code = pick_course(app_ctx.conn, code, "Hapus komponen di course yang mana?")
+    course_or_error(app_ctx.conn, code)
+    name = pick_component(app_ctx.conn, code, name, "Hapus komponen yang mana?")
     comp = db.get_single_component(app_ctx.conn, code, name)
     if comp is None:
         raise AppError(f"Komponen [cyan]{name}[/cyan] tidak ada di [cyan]{code}[/cyan]. Gunakan [cyan]components setup {code}[/cyan] untuk setup.")
