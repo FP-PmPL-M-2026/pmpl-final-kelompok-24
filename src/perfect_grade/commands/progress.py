@@ -240,15 +240,14 @@ def _detail(conn, course) -> None:
         return
     
     width = max(len(prog.name) for prog in p.components)
-    for prog, model in zip(p.components, comps):  # breakdown urutannya sama dgn comps
-        cmean = calc.mean([s for s in scores if s.component_id == model.id])
+    for prog in p.components:  # breakdown urutannya sama dgn comps
         share = 100 * prog.earned / prog.weight  # poin terkumpul komponen, dari 100
         t = Text("  ")
         t.append(f"{prog.name:<{width}}")
         t.append(f"  ({prog.recorded}/{prog.count})".ljust(9))
         t.append(_comp_bar(share))
         t.append("  ")
-        t.append(format_number(cmean) if cmean is not None else "\u2014")
+        t.append(format_number(share) if prog.recorded else "\u2014")
         console.print(t)
     
     console.print()
