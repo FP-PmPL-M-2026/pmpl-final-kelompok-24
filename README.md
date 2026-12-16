@@ -1,4 +1,4 @@
-# Final Project Ke. 24: PerfectGrade
+# Final Project Kel. 24: PerfectGrade
 
 Aplikasi untuk mahasiswa memantau capaian nilai terhadap target di setiap mata kuliah.
 
@@ -11,7 +11,7 @@ Project members:
 ## How to run?
 
 ```sh
-uv run app
+uv run app --help
 ```
 
 atau, cara manual (wajib pakai Python >= 3.11)
@@ -22,5 +22,5 @@ python -m venv .venv
 pip install -e .
 
 # Run aplikasi
-app
+app --help
 ```
