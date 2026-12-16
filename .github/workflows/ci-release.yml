@@ -38,7 +38,6 @@ jobs:
         run: uv run pytest -q
 
       - name: Type check (ty)
-        continue-on-error: true
         run: uvx ty check src
 
   build:

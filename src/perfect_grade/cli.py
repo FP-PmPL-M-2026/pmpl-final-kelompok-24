@@ -5,7 +5,7 @@ Self explanatory: CLI helper untuk membantu prompt input, output, dan styling
 import asyncio
 import os
 import time
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 from prompt_toolkit import Application
 from prompt_toolkit.application import get_app
@@ -66,7 +66,7 @@ def _frags(value):
         style = seg.style
         if style and style.dim:
             style = _DIM + style  # the ANSI parser ignores "faint": use the gray instead
-        parts.append(style.render(seg.text, color_system=console.color_system)
+        parts.append(style.render(seg.text, color_system=cast(Any, console.color_system))
                      if style else seg.text)
     return to_formatted_text(ANSI("".join(parts)))
 
@@ -90,7 +90,7 @@ def _options(choices):
 def _output():
     """prompt_toolkit output on the console's own stream (None = its default)."""
     try:
-        return create_output(stdout=console.file)
+        return create_output(stdout=cast(Any, console.file))
     except Exception:
         return None
 
@@ -182,8 +182,8 @@ def select(message, choices, hints=None, default=None, multi=False, max_rows=5) 
     notes = {value: _styled(Text.assemble(" (", _markup(note), ")"), DIM)
              for value, note in (hints or {}).items()}
     size = min(len(opts), max_rows)  # reserve only what is needed
-    state = {"done": False, "top": 0, "picked": set(), "result": Text(),
-             "index": values.index(default) if default in values else 0}
+    state: dict[str, Any] = {"done": False, "top": 0, "picked": set(), "result": Text(),
+                             "index": values.index(default) if default in values else 0}
     keys = KeyBindings()
 
     def move(step):
@@ -233,13 +233,13 @@ class _InputLine(Processor):
     def __init__(self, placeholder, state):
         self.placeholder, self.state = placeholder, state
 
-    def apply_transformation(self, ti):
+    def apply_transformation(self, transformation_input):
         if self.state["error"]:
             return Transformation([("", PAD), *_frags(_styled(self.state["error"], ERR))],
                                   source_to_display=lambda i: len(PAD),
                                   display_to_source=lambda i: 0)
-        fragments = [("", PAD)] + ti.fragments
-        if not ti.document.text and not self.state["done"]:
+        fragments = [("", PAD)] + transformation_input.fragments
+        if not transformation_input.document.text and not self.state["done"]:
             fragments += self.placeholder
         return Transformation(fragments,
                               source_to_display=lambda i: i + len(PAD),
@@ -262,7 +262,7 @@ def _input(message, placeholder, resolve, opts=(), max_rows=4, not_found="(not f
     An error replaces the input line for ERROR_SECONDS, or until the next
     edit/arrow key.
     """
-    state = {"done": False, "matches": [], "index": -1, "error": None, "top": 0, "token": 0}
+    state: dict[str, Any] = {"done": False, "matches": [], "index": -1, "error": None, "top": 0, "token": 0}
     placeholder = _frags(_styled(placeholder, DIM))
     not_found = _styled(not_found, DIM) if not_found else None
 
